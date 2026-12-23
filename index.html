@@ -12,7 +12,7 @@
     body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
     a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 42px));margin:auto}
     header{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff13;position:relative;z-index:2}
-    .brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:2px;font-size:13px}.logo{width:42px;height:42px;border-radius:15px;background:linear-gradient(145deg,var(--green),var(--pink) 58%,var(--red));display:grid;place-items:center;color:#170e16;font-size:23px;font-weight:950;box-shadow:0 0 30px #a8ef8b35,0 0 50px #f39ab922}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:2px;font-size:13px}.logo{width:48px;height:48px;flex:none;border-radius:16px;background:linear-gradient(145deg,#241626,#100b12);border:1px solid #f39ab955;display:grid;place-items:center;box-shadow:0 0 25px #a8ef8b25,0 0 38px #f0526320,inset 0 0 18px #ffffff08}.logo svg{width:39px;height:39px;overflow:visible}.logo .orbit{fill:none;stroke:#a8ef8b;stroke-width:2.5;stroke-linecap:round;opacity:.9;filter:drop-shadow(0 0 3px #a8ef8b)}.logo .letter{fill:url(#ellaMarkGradient);stroke:#ffe5ef;stroke-width:1;stroke-linejoin:round;filter:drop-shadow(0 0 5px #f05263)}.avatar{width:49px;height:49px;border-radius:17px;background:linear-gradient(145deg,#241626,#100b12);border:1px solid #f39ab955;display:grid;place-items:center;box-shadow:0 0 22px #a8ef8b25}.avatar svg{width:39px;height:39px}
     nav{display:flex;gap:27px;color:var(--muted);font-size:13px}nav a:hover{color:var(--green)}
     .hero{padding:94px 0 74px;display:grid;grid-template-columns:1.04fr .96fr;gap:55px;align-items:center;position:relative}
     .eyebrow{display:inline-flex;gap:10px;align-items:center;padding:8px 13px;border:1px solid #a8ef8b45;background:#a8ef8b0d;border-radius:99px;color:#d6ffc8;font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
@@ -40,7 +40,7 @@
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="#" aria-label="Ella Companion home"><span class="logo">E</span><span>ELLA <span style="color:var(--pink);font-weight:600">COMPANION</span></span></a>
+    <a class="brand" href="#" aria-label="Ella Companion home"><span class="logo"><svg viewBox="0 0 100 100" role="img" aria-label="Ella E emblem"><defs><linearGradient id="ellaMarkGradient" x1="18" y1="15" x2="82" y2="88" gradientUnits="userSpaceOnUse"><stop stop-color="#A8EF8B"/><stop offset=".48" stop-color="#F39AB9"/><stop offset="1" stop-color="#F05263"/></linearGradient></defs><path class="letter" d="M76 18H43C27 18 18 27 18 43V58C18 74 27 83 43 83H70L78 66H45C39 66 36 63 36 57V55H67L74 40H36V43C36 37 39 34 45 34H68Z"/><path class="orbit" d="M12 57C25 76 62 88 91 65"/><circle cx="89" cy="64" r="3" fill="#F39AB9"/></svg></span><span>ELLA <span style="color:var(--pink);font-weight:600">COMPANION</span></span></a>
     <nav><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#connect">Connection</a></nav>
   </header>
   <main>
@@ -56,7 +56,7 @@
         <span class="mini-label one">✦ PERSONAL AI · ELLA</span><span class="mini-label two">◉ PRIVATE BY DESIGN</span>
         <div class="device">
           <div class="device-top"><span>ELLA / COMPANION</span><span class="status"><span class="dot"></span> READY TO PAIR</span></div>
-          <div class="assistant"><div class="avatar">E</div><div><strong>Ella</strong><small>Your assistant. Your world.</small></div></div>
+          <div class="assistant"><div class="avatar"><svg viewBox="0 0 100 100" role="img" aria-label="Ella E emblem"><defs><linearGradient id="ellaAvatarGradient" x1="18" y1="15" x2="82" y2="88"><stop stop-color="#A8EF8B"/><stop offset=".48" stop-color="#F39AB9"/><stop offset="1" stop-color="#F05263"/></linearGradient></defs><path fill="url(#ellaAvatarGradient)" stroke="#ffe5ef" stroke-width="2" d="M76 18H43C27 18 18 27 18 43V58C18 74 27 83 43 83H70L78 66H45C39 66 36 63 36 57V55H67L74 40H36V43C36 37 39 34 45 34H68Z"/><path d="M12 57C25 76 62 88 91 65" fill="none" stroke="#a8ef8b" stroke-width="3" stroke-linecap="round"/><circle cx="89" cy="64" r="4" fill="#f39ab9"/></svg></div><div><strong>Ella</strong><small>Your assistant. Your world.</small></div></div>
           <div class="bubble">I’m right here. What are we working on today?</div>
           <div class="wave" aria-hidden="true"><i style="--h:8px"></i><i style="--h:15px"></i><i style="--h:22px"></i><i style="--h:13px"></i><i style="--h:25px"></i><i style="--h:17px"></i><i style="--h:9px"></i><i style="--h:20px"></i><i style="--h:12px"></i><i style="--h:7px"></i><i style="--h:18px"></i><i style="--h:11px"></i></div>
           <div class="bubble">Let’s get things done. Your desktop is waiting.</div>
