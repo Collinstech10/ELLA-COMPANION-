@@ -2,7 +2,7 @@
   const $ = (id) => document.getElementById(id);
   const status = $('status'), statusText = $('statusText'), endpoint = $('endpoint'), token = $('token');
   const messages = $('messages'), input = $('messageInput'), send = $('sendBtn'), subtitle = $('chatSubtitle');
-  let socket = null, recognition = null, requestId = 0, online = false;
+  let socket = null, recognition = null, requestId = 0, online = false, pairing = null;
   const saved = (() => { try { return JSON.parse(localStorage.getItem('ella-companion-settings') || '{}'); } catch { return {}; } })();
   endpoint.value = saved.endpoint || '';
   token.value = saved.token || '';
@@ -16,6 +16,7 @@
   }
   document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.page)));
   document.querySelectorAll('[data-go]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.go)));
+
   function setStatus(value, isOnline = false) {
     online = isOnline;
     statusText.textContent = value;
@@ -31,14 +32,16 @@
     const empty = messages.querySelector('.empty'); if (empty) empty.remove();
     const node = document.createElement('div');
     node.className = 'bubble ' + kind;
-    node.textContent = String(text);
+    node.textContent = String(text ?? '');
     messages.appendChild(node); messages.scrollTop = messages.scrollHeight;
+    return node;
   }
   function transmit(payload) {
     if (!socket || socket.readyState !== WebSocket.OPEN) { addMessage('Not connected to Ella Desktop.', 'system'); return false; }
     socket.send(JSON.stringify(payload)); return true;
   }
   function disconnect() {
+    pairing = null;
     if (socket) { const old = socket; socket = null; old.close(1000, 'User disconnected'); }
     setStatus('Not connected');
   }
@@ -47,47 +50,128 @@
     endpoint.value = ''; token.value = '';
     addMessage('Saved connection details removed from this browser.', 'system');
   }
+  function deviceName() {
+    const ua = navigator.userAgent || '';
+    const platform = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone' : /Windows/i.test(ua) ? 'Windows' : 'Mobile';
+    return 'Ella Companion · ' + platform;
+  }
+  function authenticate(ws, credential) {
+    ws.send(JSON.stringify({ type: 'auth', version: 1, token: credential, deviceToken: credential, client: 'ella-companion-web' }));
+  }
+  function handleMessage(ws, data) {
+    if (socket !== ws) return;
+    if (data.type === 'pair:pending') {
+      setStatus('Waiting for desktop approval');
+      addMessage('Pairing request sent. Approve this phone in Ella Desktop.', 'system');
+      return;
+    }
+    if (data.type === 'pair:rejected') {
+      pairing = null; setStatus('Pairing rejected');
+      addMessage(data.message || 'Ella Desktop rejected this pairing request.', 'system');
+      return;
+    }
+    if (data.type === 'pair:approved' || data.type === 'pair:ok') {
+      const credential = data.deviceToken || data.token || data.credential;
+      if (!credential) {
+        setStatus('Pairing response incomplete');
+        addMessage('Desktop approved pairing but did not return a device credential. Update Ella Desktop bridge.', 'system');
+        return;
+      }
+      token.value = credential;
+      pairing = null;
+      addMessage('Phone approved. Authenticating this device…', 'system');
+      authenticate(ws, credential);
+      return;
+    }
+    if (data.type === 'auth:ok' || data.type === 'authenticated') {
+      const credential = data.deviceToken || data.token || token.value.trim();
+      localStorage.setItem('ella-companion-settings', JSON.stringify({ endpoint: endpoint.value.trim(), token: credential }));
+      token.value = credential;
+      setStatus('Connected', true);
+      addMessage('Connected. I’m here—what shall we work on?', 'ella');
+      navigate('chat');
+      return;
+    }
+    if (data.type === 'auth:error' || data.type === 'error') {
+      addMessage(data.message || 'The desktop bridge rejected this connection.', 'system');
+      setStatus('Authentication failed');
+      return;
+    }
+    if (data.type === 'chat:chunk') {
+      const id = String(data.id || 'stream');
+      let bubble = messages.querySelector('[data-stream-id="' + CSS.escape(id) + '"]');
+      if (!bubble) { bubble = addMessage('', 'ella'); bubble.dataset.streamId = id; }
+      bubble.textContent += String(data.text || data.chunk || '');
+      messages.scrollTop = messages.scrollHeight;
+      if (data.done) delete bubble.dataset.streamId;
+      return;
+    }
+    if (data.type === 'chat:complete') {
+      if (data.text) addMessage(data.text, 'ella');
+      return;
+    }
+    if (data.type === 'status:update' || data.type === 'status') {
+      const state = data.status?.state || data.status || data.message || 'Received';
+      addMessage('Desktop status: ' + (typeof state === 'string' ? state : JSON.stringify(state)), 'system');
+      return;
+    }
+    if (data.type === 'chat:response' || data.type === 'message' || data.type === 'assistant') {
+      addMessage(data.text || data.message || '', 'ella');
+      return;
+    }
+    if (data.type === 'connection:close') {
+      addMessage(data.message || 'Ella Desktop closed this connection.', 'system');
+      disconnect();
+      return;
+    }
+    if (data.type === 'pong' || data.type === 'ping') return;
+    if (data.message || data.text) addMessage(data.text || data.message, 'ella');
+  }
+
   $('connectForm').addEventListener('submit', (event) => {
     event.preventDefault();
     const url = endpoint.value.trim(), secret = token.value.trim();
     if (!/^wss:\/\//i.test(url)) { addMessage('For safety, use a secure wss:// bridge address.', 'system'); return; }
-    if (!secret) { addMessage('Enter the pairing or device token from Ella Desktop.', 'system'); return; }
+    if (!secret && !window.ellaPairing) { addMessage('Scan a pairing QR code or enter a device token from Ella Desktop.', 'system'); return; }
     disconnect();
     try {
       const ws = new WebSocket(url); socket = ws;
       setStatus('Connecting…');
       ws.addEventListener('open', () => {
         if (socket !== ws) return;
-        ws.send(JSON.stringify({ type: 'auth', token: secret, client: 'ella-companion-web', version: 1 }));
+        if (window.ellaPairing?.pairingToken) {
+          pairing = window.ellaPairing;
+          ws.send(JSON.stringify({
+            type: 'pair', version: 1, pairingToken: pairing.pairingToken,
+            device: { name: deviceName(), platform: navigator.platform || 'web', userAgent: navigator.userAgent.slice(0, 180) }
+          }));
+          window.ellaPairing = null;
+          token.value = '';
+        } else {
+          authenticate(ws, secret);
+        }
       });
       ws.addEventListener('message', (event) => {
         if (socket !== ws) return;
         let data; try { data = JSON.parse(event.data); } catch { addMessage('Received an unreadable response from the desktop bridge.', 'system'); return; }
-        if (data.type === 'auth:ok' || data.type === 'authenticated') {
-          localStorage.setItem('ella-companion-settings', JSON.stringify({ endpoint: url, token: secret }));
-          setStatus('Connected', true); addMessage('Connected. I’m here—what shall we work on?', 'ella'); navigate('chat'); return;
-        }
-        if (data.type === 'auth:error' || data.type === 'error') { addMessage(data.message || 'The desktop bridge rejected this connection.', 'system'); setStatus('Authentication failed'); return; }
-        if (data.type === 'status') { addMessage('Desktop status: ' + (data.status || data.message || 'Received'), 'system'); return; }
-        if (data.type === 'message' || data.type === 'chat:response' || data.type === 'assistant') { addMessage(data.text || data.message || '', 'ella'); return; }
-        if (data.type === 'event') { addMessage(data.message || data.name || 'Desktop event received.', 'system'); return; }
-        addMessage(data.text || data.message || 'Desktop update received.', 'ella');
+        handleMessage(ws, data);
       });
-      ws.addEventListener('close', () => { if (socket === ws) { socket = null; setStatus('Disconnected'); } });
-      ws.addEventListener('error', () => { if (socket === ws) { setStatus('Connection error'); addMessage('Could not reach the desktop bridge. Check that Ella Desktop bridge is running and the address is correct.', 'system'); } });
+      ws.addEventListener('close', () => { if (socket === ws) { socket = null; pairing = null; setStatus('Disconnected'); } });
+      ws.addEventListener('error', () => { if (socket === ws) { setStatus('Connection error'); addMessage('Could not reach the desktop bridge. Check that Ella Desktop bridge is running and its trusted TLS address is correct.', 'system'); } });
     } catch (error) { setStatus('Connection failed'); addMessage(error.message, 'system'); }
   });
+
   $('disconnectBtn').addEventListener('click', disconnect);
   $('forgetBtn').addEventListener('click', forgetSaved);
   $('settingsForget').addEventListener('click', forgetSaved);
   $('homeStatus').addEventListener('click', () => {
-    if (online) transmit({ type: 'status:request', id: 'status-' + Date.now() });
+    if (online) transmit({ type: 'status:get', id: 'status-' + Date.now() });
     else navigate('connection');
   });
   $('chatForm').addEventListener('submit', (event) => {
     event.preventDefault(); const text = input.value.trim(); if (!text) return;
     const id = 'web-' + (++requestId) + '-' + Date.now();
-    if (transmit({ type: 'chat:message', id, text })) { addMessage(text, 'me'); input.value = ''; }
+    if (transmit({ type: 'chat:send', version: 1, id, text })) { addMessage(text, 'me'); input.value = ''; }
   });
   $('clearBtn').addEventListener('click', () => { messages.innerHTML = '<div class="empty">Conversation cleared on this screen. Your desktop history is unchanged.</div>'; });
   $('voiceBtn').addEventListener('click', () => {
