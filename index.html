@@ -3,68 +3,77 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#090b16" />
-  <meta name="description" content="Ella Companion — a private, secure way to connect with Ella on your laptop from your phone." />
-  <title>Ella Companion — Your Ella, Everywhere</title>
+  <meta name="theme-color" content="#100b12" />
+  <meta name="description" content="Ella Companion — Your Ella, Everywhere. A private companion interface by CollinsTech." />
+  <title>ELLA COMPANION — Your Ella, Everywhere</title>
   <style>
-    :root{color-scheme:dark;--bg:#090b16;--panel:#111629;--muted:#a5aec4;--text:#f6f7fb;--purple:#9b8cff;--cyan:#67e8f9;--line:#252d45}
-    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 80% 0%,#29204d 0,transparent 36%),radial-gradient(ellipse at 0% 45%,#102b3d 0,transparent 30%),var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);line-height:1.6}
-    a{color:inherit;text-decoration:none}.wrap{width:min(1100px,calc(100% - 40px));margin:auto}
-    header{height:76px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff12}
-    .brand{display:flex;align-items:center;gap:11px;font-weight:750;letter-spacing:.2px}.logo{width:38px;height:38px;border-radius:13px;background:linear-gradient(135deg,#a78bfa,#38bdf8);display:grid;place-items:center;color:#080b18;font-weight:900;font-size:20px;box-shadow:0 8px 30px #8b5cf655}
-    nav{display:flex;gap:25px;color:var(--muted);font-size:14px}nav a:hover{color:white}
-    .hero{padding:92px 0 76px;display:grid;grid-template-columns:1.08fr .92fr;gap:54px;align-items:center}
-    .eyebrow{display:inline-flex;gap:9px;align-items:center;padding:7px 12px;border:1px solid #9b8cff55;background:#9b8cff12;border-radius:99px;color:#d4ccff;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
-    .dot{height:7px;width:7px;border-radius:50%;background:#67e8f9;box-shadow:0 0 12px #67e8f9}
-    h1{font-size:clamp(44px,6vw,72px);line-height:1.04;letter-spacing:-.055em;margin:22px 0}h1 span{background:linear-gradient(100deg,#c4b5fd,#67e8f9);-webkit-background-clip:text;background-clip:text;color:transparent}
-    .lead{max-width:560px;color:#b6bfd2;font-size:18px;line-height:1.75}.actions{display:flex;gap:13px;flex-wrap:wrap;margin-top:30px}
-    .btn{padding:13px 19px;border-radius:13px;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:9px}.primary{background:linear-gradient(110deg,#a78bfa,#67e8f9);color:#08101c;box-shadow:0 10px 35px #8b5cf633}.secondary{border:1px solid #ffffff24;background:#ffffff08;color:#e7eaf3}
-    .visual{position:relative;min-height:390px;display:grid;place-items:center}.orb{position:absolute;width:280px;height:280px;border-radius:50%;background:linear-gradient(135deg,#8b5cf655,#22d3ee33);filter:blur(5px)}
-    .device{position:relative;width:min(100%,360px);padding:22px;border:1px solid #ffffff24;border-radius:27px;background:linear-gradient(145deg,#171d33ee,#0e1325ee);box-shadow:0 30px 90px #0008;transform:rotate(2deg)}
-    .device-top{display:flex;align-items:center;justify-content:space-between;color:#9ba8c3;font-size:12px}.status{display:flex;align-items:center;gap:7px;color:#8cebdc}
-    .assistant{display:flex;gap:12px;align-items:center;margin:25px 0 18px}.avatar{width:44px;height:44px;border-radius:15px;background:linear-gradient(135deg,#a78bfa,#67e8f9);display:grid;place-items:center;color:#0b1020;font-weight:900;font-size:20px}
-    .assistant strong{display:block}.assistant small{color:#9ba8c3}.bubble{background:#222a43;border:1px solid #ffffff0d;padding:15px;border-radius:16px 16px 16px 5px;color:#dce4f5;font-size:14px}.bubble + .bubble{margin:10px 0 0 35px;background:#26344a;border-radius:16px 16px 5px 16px}
-    .connect{margin-top:20px;border:1px solid #ffffff18;border-radius:13px;padding:12px;display:flex;justify-content:space-between;align-items:center;color:#aebbd1;font-size:12px}.connect b{color:#f0f3fb}
-    section{padding:62px 0}.section-head{text-align:center;max-width:650px;margin:0 auto 32px}.section-head h2{font-size:clamp(28px,4vw,39px);letter-spacing:-.035em;margin:0 0 10px}.section-head p{color:var(--muted);margin:0}
-    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.card{padding:23px;border:1px solid var(--line);border-radius:18px;background:linear-gradient(145deg,#141a2d,#0d1222)}.icon{width:42px;height:42px;border-radius:13px;background:#9b8cff19;color:#c4b5fd;display:grid;place-items:center;font-size:20px}.card h3{margin:17px 0 7px;font-size:17px}.card p{color:#aab4ca;font-size:14px;margin:0}
-    .privacy{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:27px;border:1px solid #67e8f933;border-radius:20px;background:linear-gradient(100deg,#10283a99,#201a3b99)}.privacy h3{margin:0 0 5px}.privacy p{margin:0;color:#b6c3d5;font-size:14px}.privacy .icon{flex:none;background:#67e8f91a;color:#67e8f9}
-    footer{padding:28px 0;border-top:1px solid #ffffff12;color:#8994aa;font-size:13px}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
-    @media(max-width:760px){nav{display:none}.hero{grid-template-columns:1fr;padding:65px 0 35px;gap:20px}.visual{min-height:340px}.grid{grid-template-columns:1fr}.privacy{align-items:flex-start}.lead{font-size:16px}section{padding:45px 0}}
+    :root{color-scheme:dark;--bg:#100b12;--panel:#1b111b;--panel2:#241522;--text:#fff5f7;--muted:#c0aeb8;--green:#a8ef8b;--green2:#6bcf83;--red:#f05263;--wine:#6e203e;--pink:#f39ab9;--line:#49263a}
+    *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 78% 8%,#6e203e55,transparent 33%),radial-gradient(ellipse at 5% 48%,#28633b40,transparent 32%),radial-gradient(ellipse at 90% 80%,#a33c6540,transparent 28%),var(--bg);font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);line-height:1.6;overflow-x:hidden}
+    body:before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.16;background-image:linear-gradient(#ffffff09 1px,transparent 1px),linear-gradient(90deg,#ffffff09 1px,transparent 1px);background-size:46px 46px;mask-image:linear-gradient(to bottom,black,transparent 85%)}
+    a{color:inherit;text-decoration:none}.wrap{width:min(1120px,calc(100% - 42px));margin:auto}
+    header{height:82px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #ffffff13;position:relative;z-index:2}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:850;letter-spacing:2px;font-size:13px}.logo{width:42px;height:42px;border-radius:15px;background:linear-gradient(145deg,var(--green),var(--pink) 58%,var(--red));display:grid;place-items:center;color:#170e16;font-size:23px;font-weight:950;box-shadow:0 0 30px #a8ef8b35,0 0 50px #f39ab922}
+    nav{display:flex;gap:27px;color:var(--muted);font-size:13px}nav a:hover{color:var(--green)}
+    .hero{padding:94px 0 74px;display:grid;grid-template-columns:1.04fr .96fr;gap:55px;align-items:center;position:relative}
+    .eyebrow{display:inline-flex;gap:10px;align-items:center;padding:8px 13px;border:1px solid #a8ef8b45;background:#a8ef8b0d;border-radius:99px;color:#d6ffc8;font-size:11px;font-weight:800;letter-spacing:.13em;text-transform:uppercase}
+    .dot{height:7px;width:7px;border-radius:50%;background:var(--green);box-shadow:0 0 13px var(--green)}
+    h1{font-size:clamp(48px,6.5vw,78px);line-height:.99;letter-spacing:-.065em;margin:25px 0 20px;font-weight:850}h1 span{background:linear-gradient(100deg,var(--green),var(--pink) 54%,var(--red));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .lead{max-width:560px;color:#d0bec8;font-size:17px;line-height:1.8}.actions{display:flex;gap:13px;flex-wrap:wrap;margin-top:30px}
+    .btn{padding:13px 19px;border-radius:13px;font-weight:800;font-size:13px;display:inline-flex;align-items:center;gap:9px;transition:transform .2s,border-color .2s}.btn:hover{transform:translateY(-2px)}.primary{background:linear-gradient(110deg,var(--green),#d1f3a9);color:#142015;box-shadow:0 10px 35px #a8ef8b25}.secondary{border:1px solid #f39ab955;background:#f39ab90d;color:#ffe4ec}
+    .visual{position:relative;min-height:430px;display:grid;place-items:center}.halo{position:absolute;width:330px;height:330px;border-radius:50%;background:conic-gradient(from 40deg,var(--green),var(--pink),var(--red),var(--wine),var(--green));filter:blur(52px);opacity:.25}
+    .ring{position:absolute;width:365px;height:365px;border:1px solid #a8ef8b25;border-radius:50%;box-shadow:0 0 55px #a8ef8b0b,inset 0 0 55px #f39ab90b}.ring:after{content:"";position:absolute;inset:28px;border:1px dashed #f39ab944;border-radius:50%}
+    .device{position:relative;width:min(100%,365px);padding:21px;border:1px solid #f39ab94a;border-radius:28px;background:linear-gradient(145deg,#291927f5,#140e18f5);box-shadow:0 35px 100px #0009,0 0 55px #6e203e33;transform:rotate(1deg)}
+    .device-top{display:flex;align-items:center;justify-content:space-between;color:#c6aebb;font-size:10px;letter-spacing:1.4px;font-weight:800}.status{display:flex;align-items:center;gap:7px;color:var(--green);font-size:11px;letter-spacing:0}
+    .assistant{display:flex;gap:12px;align-items:center;margin:25px 0 18px}.avatar{width:49px;height:49px;border-radius:17px;background:linear-gradient(140deg,var(--green),var(--pink),var(--red));display:grid;place-items:center;color:#1b1118;font-weight:950;font-size:23px;box-shadow:0 0 25px #f39ab933}
+    .assistant strong{display:block;font-size:16px}.assistant small{color:#c5aebb}.wave{display:flex;align-items:center;gap:4px;height:26px;margin:16px 0}.wave i{display:block;width:4px;border-radius:8px;background:linear-gradient(var(--green),var(--pink));height:var(--h);box-shadow:0 0 10px #a8ef8b30}
+    .bubble{background:#342033;border:1px solid #f39ab91a;padding:14px;border-radius:16px 16px 16px 5px;color:#f7eaf0;font-size:13px}.bubble + .bubble{margin:10px 0 0 34px;background:#243328;border-color:#a8ef8b20;border-radius:16px 16px 5px 16px}
+    .connect{margin-top:19px;border:1px solid #a8ef8b2b;border-radius:13px;padding:12px;display:flex;justify-content:space-between;align-items:center;color:#c9b8c1;font-size:11px;background:#a8ef8b08}.connect b{color:#f7f1f4}.offline{color:var(--pink)}
+    .mini-label{position:absolute;padding:9px 12px;border:1px solid #f39ab944;background:#1d111ddd;border-radius:11px;font-size:10px;color:#f8d8e3;letter-spacing:.7px;box-shadow:0 10px 30px #0005}.mini-label.one{top:52px;right:0}.mini-label.two{bottom:50px;left:0;color:#d7ffca;border-color:#a8ef8b44}
+    section{padding:66px 0;position:relative}.section-head{text-align:center;max-width:660px;margin:0 auto 34px}.section-head h2{font-size:clamp(29px,4vw,41px);letter-spacing:-.045em;margin:0 0 10px}.section-head h2 span{color:var(--pink)}.section-head p{color:var(--muted);margin:0;font-size:14px}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:17px}.card{padding:24px;border:1px solid #65314980;border-radius:19px;background:linear-gradient(145deg,#241722eF,#171019f2);transition:transform .2s,border-color .2s}.card:hover{transform:translateY(-4px);border-color:#a8ef8b77}.icon{width:43px;height:43px;border-radius:14px;background:#a8ef8b16;color:var(--green);display:grid;place-items:center;font-size:20px;border:1px solid #a8ef8b2b}.card:nth-child(2) .icon{background:#f39ab916;color:var(--pink);border-color:#f39ab933}.card:nth-child(3) .icon{background:#f0526318;color:#ff8290;border-color:#f0526340}.card h3{margin:17px 0 7px;font-size:16px}.card p{color:#c1aeb9;font-size:13px;margin:0}
+    .privacy{display:flex;gap:20px;align-items:center;justify-content:space-between;padding:29px;border:1px solid #a8ef8b45;border-radius:21px;background:linear-gradient(105deg,#203426aa,#32182aaa 65%,#4b1a31aa);box-shadow:0 20px 65px #0003}.privacy h3{margin:0 0 5px}.privacy p{margin:0;color:#d5c2cb;font-size:13px}.privacy .icon{flex:none;background:#a8ef8b20;color:var(--green)}
+    .end-panel{border:1px solid #f39ab944;border-radius:22px;padding:32px;text-align:center;background:radial-gradient(ellipse at 50% 0%,#6e203e55,transparent 70%),#1b111b}.end-panel h2{margin:0 0 8px;font-size:clamp(26px,4vw,36px)}.end-panel p{color:var(--muted);max-width:600px;margin:0 auto 20px;font-size:14px}
+    footer{padding:28px 0;border-top:1px solid #ffffff14;color:#a58f9b;font-size:12px}.foot{display:flex;justify-content:space-between;gap:15px;flex-wrap:wrap}
+    @media(max-width:780px){nav{display:none}.hero{grid-template-columns:1fr;padding:67px 0 40px;gap:12px}.visual{min-height:390px}.grid{grid-template-columns:1fr}.privacy{align-items:flex-start}.lead{font-size:15px}section{padding:48px 0}.mini-label.one{right:0}.mini-label.two{left:0}}
+    @media(max-width:420px){.wrap{width:calc(100% - 30px)}.visual{min-height:350px}.device{padding:17px}.ring{width:300px;height:300px}.mini-label{font-size:9px}.hero{padding-top:55px}}
   </style>
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="#"><span class="logo">E</span><span>ELLA <span style="color:#a5aec4;font-weight:500">COMPANION</span></span></a>
+    <a class="brand" href="#" aria-label="Ella Companion home"><span class="logo">E</span><span>ELLA <span style="color:var(--pink);font-weight:600">COMPANION</span></span></a>
     <nav><a href="#features">Features</a><a href="#privacy">Privacy</a><a href="#connect">Connection</a></nav>
   </header>
   <main>
     <div class="wrap hero">
       <div>
-        <div class="eyebrow"><span class="dot"></span> Your personal assistant, within reach</div>
+        <div class="eyebrow"><span class="dot"></span> A little closer. A lot more capable.</div>
         <h1>Your Ella.<br/><span>Everywhere.</span></h1>
-        <p class="lead">A simple, private companion that lets you reach Ella on your laptop from your phone. Chat, send commands and stay connected — wherever you are.</p>
-        <div class="actions"><a class="btn primary" href="#connect">Explore the connection <span aria-hidden="true">↗</span></a><a class="btn secondary" href="#features">See what’s coming</a></div>
+        <p class="lead">Your personal AI companion, reaching beyond your desktop. A private mobile experience for chatting with Ella, speaking naturally and sending tasks to your own laptop.</p>
+        <div class="actions"><a class="btn primary" href="#connect">Meet your companion <span aria-hidden="true">↗</span></a><a class="btn secondary" href="#features">Explore features</a></div>
       </div>
-      <div class="visual" aria-label="Preview of the Ella Companion interface">
-        <div class="orb"></div><div class="device">
-          <div class="device-top"><span>ELLA COMPANION</span><span class="status"><span class="dot"></span> Preview</span></div>
-          <div class="assistant"><div class="avatar">E</div><div><strong>Ella</strong><small>Your assistant</small></div></div>
-          <div class="bubble">Hey! I’m here. What would you like me to do on your laptop?</div>
-          <div class="bubble">Open my workspace and check what needs attention.</div>
-          <div class="connect"><span><b>Desktop connection</b><br/>Bridge setup required</span><span>○ Offline</span></div>
+      <div class="visual" aria-label="Illustrated preview of the Ella Companion interface">
+        <div class="halo"></div><div class="ring"></div>
+        <span class="mini-label one">✦ PERSONAL AI · ELLA</span><span class="mini-label two">◉ PRIVATE BY DESIGN</span>
+        <div class="device">
+          <div class="device-top"><span>ELLA / COMPANION</span><span class="status"><span class="dot"></span> READY TO PAIR</span></div>
+          <div class="assistant"><div class="avatar">E</div><div><strong>Ella</strong><small>Your assistant. Your world.</small></div></div>
+          <div class="bubble">I’m right here. What are we working on today?</div>
+          <div class="wave" aria-hidden="true"><i style="--h:8px"></i><i style="--h:15px"></i><i style="--h:22px"></i><i style="--h:13px"></i><i style="--h:25px"></i><i style="--h:17px"></i><i style="--h:9px"></i><i style="--h:20px"></i><i style="--h:12px"></i><i style="--h:7px"></i><i style="--h:18px"></i><i style="--h:11px"></i></div>
+          <div class="bubble">Let’s get things done. Your desktop is waiting.</div>
+          <div class="connect"><span><b>Desktop bridge</b><br/>Waiting for secure pairing</span><span class="offline">○ Offline</span></div>
         </div>
       </div>
     </div>
-    <section id="features"><div class="wrap"><div class="section-head"><h2>Stay close to your desktop Ella</h2><p>One focused companion experience, designed for your phone and built to connect to your own laptop.</p></div>
+    <section id="features"><div class="wrap"><div class="section-head"><h2>More than a screen. <span>Your companion.</span></h2><p>A mobile control room for the Ella assistant running on your own computer.</p></div>
       <div class="grid">
-        <article class="card"><div class="icon">⌘</div><h3>Remote commands</h3><p>Send tasks to Ella on your laptop once the secure desktop bridge is connected.</p></article>
-        <article class="card"><div class="icon">◌</div><h3>Chat and voice</h3><p>Talk with Ella or type a message from a clean, mobile-friendly interface.</p></article>
-        <article class="card"><div class="icon">▣</div><h3>Connection status</h3><p>See whether your phone is connected to the Ella desktop bridge.</p></article>
+        <article class="card"><div class="icon">⌘</div><h3>Remote commands</h3><p>Send tasks to Ella on your laptop after the secure desktop bridge is connected.</p></article>
+        <article class="card"><div class="icon">♫</div><h3>Chat and voice</h3><p>Talk naturally with Ella or type a message from a clean mobile interface.</p></article>
+        <article class="card"><div class="icon">◉</div><h3>Live connection</h3><p>See whether your phone is securely connected to the Ella desktop bridge.</p></article>
       </div>
     </div></section>
-    <section id="privacy"><div class="wrap"><div class="privacy"><div class="icon">⌑</div><div><h3>Your laptop stays in control.</h3><p>Ella’s files and personal data are intended to remain on your laptop. The web companion is the remote interface — not a replacement for your desktop assistant.</p></div></div></div></section>
-    <section id="connect"><div class="wrap"><div class="section-head"><h2>Connection is the next step</h2><p>This landing page is the first foundation. Live remote control will become available after the secure Ella desktop bridge is integrated.</p></div></div></section>
+    <section id="privacy"><div class="wrap"><div class="privacy"><div class="icon">⌑</div><div><h3>Your assistant. Your data. Your control.</h3><p>Ella’s files and personal data are intended to remain on your laptop. The companion is the remote interface, not a replacement for your desktop assistant.</p></div></div></div></section>
+    <section id="connect"><div class="wrap"><div class="end-panel"><h2>Ella is closer than ever.</h2><p>The landing page is live. The next milestone is the secure desktop bridge that will connect this companion to Ella on your laptop.</p><a class="btn primary" href="https://github.com/Collinstech10/ELLA-COMPANION-">View the project ↗</a></div></div></section>
   </main>
-  <footer><div class="wrap foot"><span>© 2026 CollinsTech · Ella Companion</span><span>Built for a more connected Ella experience.</span></div></footer>
+  <footer><div class="wrap foot"><span>© 2026 CollinsTech · ELLA COMPANION</span><span>Build. Connect. Be there.</span></div></footer>
 </body>
 </html>
