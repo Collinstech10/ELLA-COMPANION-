@@ -142,8 +142,10 @@
         if (window.ellaPairing?.pairingToken) {
           pairing = window.ellaPairing;
           ws.send(JSON.stringify({
-            type: 'pair', version: 1, pairingToken: pairing.pairingToken,
-            device: { name: deviceName(), platform: navigator.platform || 'web', userAgent: navigator.userAgent.slice(0, 180) }
+            type: 'pair', version: 1, token: pairing.pairingToken,
+            deviceName: deviceName(),
+            platform: navigator.platform || 'web',
+            userAgent: navigator.userAgent.slice(0, 180)
           }));
           window.ellaPairing = null;
           token.value = '';
@@ -165,13 +167,13 @@
   $('forgetBtn').addEventListener('click', forgetSaved);
   $('settingsForget').addEventListener('click', forgetSaved);
   $('homeStatus').addEventListener('click', () => {
-    if (online) transmit({ type: 'status:get', id: 'status-' + Date.now() });
+    if (online) transmit({ type: 'status:request', id: 'status-' + Date.now() });
     else navigate('connection');
   });
   $('chatForm').addEventListener('submit', (event) => {
     event.preventDefault(); const text = input.value.trim(); if (!text) return;
     const id = 'web-' + (++requestId) + '-' + Date.now();
-    if (transmit({ type: 'chat:send', version: 1, id, text })) { addMessage(text, 'me'); input.value = ''; }
+    if (transmit({ type: 'chat:message', version: 1, id, text })) { addMessage(text, 'me'); input.value = ''; }
   });
   $('clearBtn').addEventListener('click', () => { messages.innerHTML = '<div class="empty">Conversation cleared on this screen. Your desktop history is unchanged.</div>'; });
   $('voiceBtn').addEventListener('click', () => {
