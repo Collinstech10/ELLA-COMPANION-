@@ -12,7 +12,9 @@
   function pair(raw) {
     let data;
     try { data = JSON.parse(raw); } catch { alert('This is not a valid Ella QR payload.'); return; }
-    const version = data?.version ?? data?.v;
+    // Ella Desktop currently emits protocolVersion/pairingType; older payloads use version/v.
+    const version = data?.protocolVersion ?? data?.version ?? data?.v;
+    const pairingType = data?.pairingType;
     const endpoint = data?.endpoint;
     const pairingToken = data?.pairingToken || data?.token;
     const expiry = Number(data?.expiresAt || 0);
@@ -21,6 +23,7 @@
       alert('Unsupported Ella QR format. Generate a fresh pairing QR in Ella Desktop.');
       return;
     }
+    if (pairingType && pairingType !== 'ella-companion-local') { alert('This QR code is not an Ella Companion pairing code.'); return; }
     if (data.type && data.type !== 'ella-pair') { alert('This QR code is not an Ella pairing code.'); return; }
     if (!endpoint.startsWith('wss://')) { alert('Ella pairing requires a secure wss:// address.'); return; }
     if (expiresAt && Date.now() > expiresAt) { alert('This QR code has expired. Generate a new one on Ella Desktop.'); return; }
