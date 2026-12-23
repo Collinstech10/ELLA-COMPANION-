@@ -2,10 +2,11 @@
   const $ = (id) => document.getElementById(id);
   const status = $('status'), statusText = $('statusText'), endpoint = $('endpoint'), token = $('token');
   const messages = $('messages'), input = $('messageInput'), send = $('sendBtn'), subtitle = $('chatSubtitle');
-  let socket = null, recognition = null, requestId = 0, online = false, pairing = null;
+  let socket = null, recognition = null, requestId = 0, online = false, pairing = null, pendingPairRequestId = null;
   const saved = (() => { try { return JSON.parse(localStorage.getItem('ella-companion-settings') || '{}'); } catch { return {}; } })();
   endpoint.value = saved.endpoint || '';
-  token.value = saved.token || '';
+  token.value = saved.credential || saved.token || '';
+  let savedDeviceId = saved.deviceId || '';
 
   function navigate(page) {
     const valid = ['home', 'chat', 'connection', 'settings'].includes(page) ? page : 'home';
@@ -42,12 +43,13 @@
   }
   function disconnect() {
     pairing = null;
+    pendingPairRequestId = null;
     if (socket) { const old = socket; socket = null; old.close(1000, 'User disconnected'); }
     setStatus('Not connected');
   }
   function forgetSaved() {
     disconnect(); localStorage.removeItem('ella-companion-settings');
-    endpoint.value = ''; token.value = '';
+    endpoint.value = ''; token.value = ''; savedDeviceId = '';
     addMessage('Saved connection details removed from this browser.', 'system');
   }
   function deviceName() {
@@ -55,8 +57,10 @@
     const platform = /Android/i.test(ua) ? 'Android' : /iPhone|iPad/i.test(ua) ? 'iPhone' : /Windows/i.test(ua) ? 'Windows' : 'Mobile';
     return 'Ella Companion · ' + platform;
   }
-  function authenticate(ws, credential) {
-    ws.send(JSON.stringify({ type: 'auth', version: 1, token: credential, deviceToken: credential, client: 'ella-companion-web' }));
+  function newRequestId() { return crypto.randomUUID(); }
+  function authenticate(ws, deviceId, credential) {
+    if (!deviceId || !credential) { setStatus('Pair this phone first'); addMessage('This browser has no saved device ID and credential. Scan a fresh QR code from Ella Desktop to pair it.', 'system'); return; }
+    ws.send(JSON.stringify({ v: 1, type: 'auth', requestId: newRequestId(), deviceId, credential, capabilities: { actions: [], callTypes: [] } }));
   }
   function handleMessage(ws, data) {
     if (socket !== ws) return;
@@ -70,22 +74,22 @@
       addMessage(data.message || 'Ella Desktop rejected this pairing request.', 'system');
       return;
     }
-    if (data.type === 'pair:approved' || data.type === 'pair:ok') {
-      const credential = data.deviceToken || data.token || data.credential;
-      if (!credential) {
-        setStatus('Pairing response incomplete');
-        addMessage('Desktop approved pairing but did not return a device credential. Update Ella Desktop bridge.', 'system');
-        return;
-      }
-      token.value = credential;
-      pairing = null;
+    if (data.type === 'pair:approve') {
+      if (pendingPairRequestId && data.requestId !== pendingPairRequestId) return;
+      const credential = data.credential;
+      const deviceId = data.deviceId;
+      if (!credential || !deviceId) { setStatus('Pairing response incomplete'); addMessage('Desktop approval did not include the device ID and credential.', 'system'); return; }
+      token.value = credential; savedDeviceId = deviceId; pairing = null; pendingPairRequestId = null;
       addMessage('Phone approved. Authenticating this device…', 'system');
-      authenticate(ws, credential);
+      authenticate(ws, deviceId, credential);
       return;
     }
     if (data.type === 'auth:ok' || data.type === 'authenticated') {
-      const credential = data.deviceToken || data.token || token.value.trim();
-      localStorage.setItem('ella-companion-settings', JSON.stringify({ endpoint: endpoint.value.trim(), token: credential }));
+      const credential = token.value.trim();
+      const deviceId = data.deviceId || savedDeviceId;
+      if (!deviceId || !credential) { setStatus('Authentication incomplete'); addMessage('Desktop authenticated without returning reusable device credentials.', 'system'); return; }
+      savedDeviceId = deviceId;
+      localStorage.setItem('ella-companion-settings', JSON.stringify({ endpoint: endpoint.value.trim(), deviceId, credential }));
       token.value = credential;
       setStatus('Connected', true);
       addMessage('Connected. I’m here—what shall we work on?', 'ella');
@@ -132,7 +136,7 @@
     event.preventDefault();
     const url = endpoint.value.trim(), secret = token.value.trim();
     if (!/^wss:\/\//i.test(url)) { addMessage('For safety, use a secure wss:// bridge address.', 'system'); return; }
-    if (!secret && !window.ellaPairing) { addMessage('Scan a pairing QR code or enter a device token from Ella Desktop.', 'system'); return; }
+    if (!window.ellaPairing && (!secret || !savedDeviceId)) { addMessage('To connect this phone for the first time, scan a fresh pairing QR code from Ella Desktop. Reconnection requires the saved device ID and credential.', 'system'); return; }
     disconnect();
     try {
       const ws = new WebSocket(url); socket = ws;
@@ -141,16 +145,12 @@
         if (socket !== ws) return;
         if (window.ellaPairing?.pairingToken) {
           pairing = window.ellaPairing;
-          ws.send(JSON.stringify({
-            type: 'pair', version: 1, token: pairing.pairingToken,
-            deviceName: deviceName(),
-            platform: navigator.platform || 'web',
-            userAgent: navigator.userAgent.slice(0, 180)
-          }));
+          pendingPairRequestId = newRequestId();
+          ws.send(JSON.stringify({ v: 1, type: 'pair', requestId: pendingPairRequestId, token: pairing.pairingToken, deviceName: deviceName() }));
           window.ellaPairing = null;
           token.value = '';
         } else {
-          authenticate(ws, secret);
+          authenticate(ws, savedDeviceId, secret);
         }
       });
       ws.addEventListener('message', (event) => {
@@ -167,13 +167,13 @@
   $('forgetBtn').addEventListener('click', forgetSaved);
   $('settingsForget').addEventListener('click', forgetSaved);
   $('homeStatus').addEventListener('click', () => {
-    if (online) transmit({ type: 'status:request', id: 'status-' + Date.now() });
+    if (online) transmit({ v: 1, type: 'status:get', requestId: newRequestId() });
     else navigate('connection');
   });
   $('chatForm').addEventListener('submit', (event) => {
     event.preventDefault(); const text = input.value.trim(); if (!text) return;
     const id = 'web-' + (++requestId) + '-' + Date.now();
-    if (transmit({ type: 'chat:message', version: 1, id, text })) { addMessage(text, 'me'); input.value = ''; }
+    if (transmit({ v: 1, type: 'chat:send', requestId: newRequestId(), text })) { addMessage(text, 'me'); input.value = ''; }
   });
   $('clearBtn').addEventListener('click', () => { messages.innerHTML = '<div class="empty">Conversation cleared on this screen. Your desktop history is unchanged.</div>'; });
   $('voiceBtn').addEventListener('click', () => {
