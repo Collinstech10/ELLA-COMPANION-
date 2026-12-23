@@ -12,11 +12,21 @@
   function pair(raw) {
     let data;
     try { data = JSON.parse(raw); } catch { alert('This is not a valid Ella QR payload.'); return; }
-    if (!data || data.v !== 1 || typeof data.endpoint !== 'string' || typeof data.token !== 'string') { alert('Unsupported Ella QR format.'); return; }
-    if (!data.endpoint.startsWith('wss://')) { alert('Ella pairing requires a secure wss:// address.'); return; }
-    if (data.expiresAt && Date.now() > Number(data.expiresAt)) { alert('This QR code has expired. Generate a new one on Ella Desktop.'); return; }
-    $('endpoint').value = data.endpoint;
-    $('token').value = data.token;
+    const version = data?.version ?? data?.v;
+    const endpoint = data?.endpoint;
+    const pairingToken = data?.pairingToken || data?.token;
+    const expiry = Number(data?.expiresAt || 0);
+    const expiresAt = expiry > 0 && expiry < 1e12 ? expiry * 1000 : expiry;
+    if (version !== 1 || typeof endpoint !== 'string' || typeof pairingToken !== 'string' || !pairingToken) {
+      alert('Unsupported Ella QR format. Generate a fresh pairing QR in Ella Desktop.');
+      return;
+    }
+    if (data.type && data.type !== 'ella-pair') { alert('This QR code is not an Ella pairing code.'); return; }
+    if (!endpoint.startsWith('wss://')) { alert('Ella pairing requires a secure wss:// address.'); return; }
+    if (expiresAt && Date.now() > expiresAt) { alert('This QR code has expired. Generate a new one on Ella Desktop.'); return; }
+    $('endpoint').value = endpoint;
+    $('token').value = '';
+    window.ellaPairing = { endpoint, pairingToken, expiresAt };
     stop();
     $('connectForm').requestSubmit();
   }
