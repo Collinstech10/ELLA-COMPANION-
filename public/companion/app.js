@@ -277,9 +277,9 @@
 
   function tryNativeCallRequest(text) {
     if (!window.EllaPhone || typeof window.EllaPhone.chooseContact !== 'function') return false;
-    const match = text.match(/^\\s*(?:ella[, ]+)?(?:please\\s+)?(?:call|phone|ring|dial)\\s+(.+?)\\s*[.!?]*\\s*$/i);
+    const match = text.match(/^\s*(?:ella[, ]+)?(?:please\s+)?(?:call|phone|ring|dial)\s+(.+?)\s*[.!?]*\s*$/i);
     if (!match) return false;
-    const contactName = match[1].replace(/^(?:my contact named|the contact|my)\\s+/i, '').trim();
+    const contactName = match[1].replace(/^(?:my contact named|the contact|my)\s+/i, '').trim();
     if (!contactName) return false;
     addMessage(text, 'me');
     addMessage('Looking for ' + contactName + ' in your phone contacts…', 'system');
