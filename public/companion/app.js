@@ -28,6 +28,7 @@
     input.placeholder = isOnline ? 'Message Ella…' : 'Connect to Ella to start chatting…';
     $('homeStatusText').textContent = isOnline ? 'Your PC is connected' : 'Check your PC connection';
     $('settingsConnection').textContent = isOnline ? 'Connected to your Ella Desktop.' : 'No desktop connected.';
+    if (typeof laptopCameraActive !== 'undefined') setCameraStatus(isOnline ? (laptopCameraActive ? 'Laptop camera is active.' : 'Camera is off.') : 'Connect to Ella Desktop first.', laptopCameraActive);
   }
   function addMessage(text, kind = 'ella') {
     const empty = messages.querySelector('.empty'); if (empty) empty.remove();
