@@ -43,6 +43,11 @@
     socket.send(JSON.stringify(payload)); return true;
   }
   function disconnect() {
+    // Stop a remote webcam session before closing the authenticated socket.
+    if (socket && socket.readyState === WebSocket.OPEN && (laptopCameraActive || laptopCameraStarting)) {
+      try { socket.send(JSON.stringify({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} })); } catch {}
+    }
+    resetLaptopCameraUi('Camera is off.');
     pairing = null;
     pendingPairRequestId = null;
     if (socket) { const old = socket; socket = null; old.close(1000, 'User disconnected'); }
@@ -105,6 +110,7 @@
 
     const cameraPayload = data.payload || data.data || data;
     if (data.type === 'camera:started' || data.type === 'CAMERA_STARTED') {
+      laptopCameraStarting = false;
       laptopCameraActive = true;
       setCameraStatus('Laptop webcam is active. Waiting for video frames…', true);
       return;
@@ -115,18 +121,20 @@
         $('laptopCameraImage').src = frame.startsWith('data:') ? frame : 'data:' + (cameraPayload.mimeType || 'image/jpeg') + ';base64,' + frame;
         $('laptopCameraImage').hidden = false;
         $('cameraPlaceholder').hidden = true;
+        laptopCameraStarting = false;
         laptopCameraActive = true;
         setCameraStatus('Receiving live video from Ella Desktop.', true);
       }
       return;
     }
     if (data.type === 'camera:stopped' || data.type === 'CAMERA_STOPPED') {
-      stopLaptopCamera(false);
+      resetLaptopCameraUi('Camera feed stopped by Ella Desktop.');
       $('cameraPlaceholder').textContent = 'Camera feed stopped by Ella Desktop.';
       return;
     }
     if (data.type === 'camera:error' || data.type === 'CAMERA_ERROR') {
       laptopCameraActive = false;
+      laptopCameraStarting = false;
       $('laptopCameraImage').hidden = true;
       $('cameraPlaceholder').hidden = false;
       $('cameraPlaceholder').textContent = cameraPayload.message || cameraPayload.error || 'Ella Desktop could not access the webcam.';
@@ -190,35 +198,53 @@
         let data; try { data = JSON.parse(event.data); } catch { addMessage('Received an unreadable response from the desktop bridge.', 'system'); return; }
         handleMessage(ws, data);
       });
-      ws.addEventListener('close', () => { if (socket === ws) { socket = null; pairing = null; setStatus('Disconnected'); } });
+      ws.addEventListener('close', () => {
+        if (socket === ws) {
+          socket = null;
+          pairing = null;
+          resetLaptopCameraUi('Desktop connection lost. Camera is off.');
+          setStatus('Disconnected');
+        }
+      });
       ws.addEventListener('error', () => { if (socket === ws) { setStatus('Connection error'); addMessage('Could not reach the desktop bridge. Check that Ella Desktop bridge is running and its trusted TLS address is correct.', 'system'); } });
     } catch (error) { setStatus('Connection failed'); addMessage(error.message, 'system'); }
   });
 
 
   let laptopCameraActive = false;
-  function setCameraStatus(message, active = laptopCameraActive) {
+  let laptopCameraStarting = false;
+
+  function setCameraStatus(message) {
     $('cameraStatus').textContent = message;
-    $('startLaptopCamera').disabled = !online || active;
-    $('stopLaptopCamera').disabled = !online || !active;
+    $('startLaptopCamera').disabled = !online || laptopCameraActive || laptopCameraStarting;
+    $('stopLaptopCamera').disabled = !online || (!laptopCameraActive && !laptopCameraStarting);
   }
-  function stopLaptopCamera(sendStop = true) {
-    if (sendStop && online) transmit({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} });
+
+  function resetLaptopCameraUi(message = 'Camera is off.') {
     laptopCameraActive = false;
+    laptopCameraStarting = false;
     $('laptopCameraImage').hidden = true;
     $('laptopCameraImage').removeAttribute('src');
     $('cameraPlaceholder').hidden = false;
-    $('cameraPlaceholder').textContent = 'Camera feed stopped.';
-    setCameraStatus('Camera is off.', false);
+    $('cameraPlaceholder').textContent = message;
+    setCameraStatus(message);
   }
+
+  function stopLaptopCamera(sendStop = true) {
+    if (sendStop && online) transmit({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} });
+    resetLaptopCameraUi('Camera is off.');
+  }
+
   $('startLaptopCamera').addEventListener('click', () => {
-    if (!online) { setCameraStatus('Connect to Ella Desktop first.', false); return; }
-    laptopCameraActive = true;
+    if (!online) { setCameraStatus('Connect to Ella Desktop first.'); return; }
     $('cameraPlaceholder').hidden = false;
     $('cameraPlaceholder').textContent = 'Waiting for Ella Desktop to activate the webcam…';
-    setCameraStatus('Camera start requested. Check for a permission prompt on your laptop.', true);
-    transmit({ v: 1, type: 'event', event: 'START_CAMERA_STREAM', payload: {} });
+    laptopCameraStarting = true;
+    setCameraStatus('Camera start requested. Approve camera access on your laptop if prompted.');
+    const sent = transmit({ v: 1, type: 'event', event: 'START_CAMERA_STREAM', payload: {} });
+    if (!sent) resetLaptopCameraUi('Could not send camera request. Reconnect to Ella Desktop.');
   });
+
   $('stopLaptopCamera').addEventListener('click', () => stopLaptopCamera(true));
   $('disconnectBtn').addEventListener('click', disconnect);
   $('forgetBtn').addEventListener('click', forgetSaved);
@@ -244,7 +270,7 @@
     recognition.start(); $('voiceBtn').textContent = 'Stop listening';
   });
   window.addEventListener('beforeunload', () => {
-    if (socket && socket.readyState === WebSocket.OPEN && laptopCameraActive) {
+    if (socket && socket.readyState === WebSocket.OPEN && (laptopCameraActive || laptopCameraStarting)) {
       try { socket.send(JSON.stringify({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} })); } catch {}
     }
     if (socket) socket.close();
