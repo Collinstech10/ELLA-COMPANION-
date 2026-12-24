@@ -253,8 +253,43 @@
     if (online) transmit({ v: 1, type: 'status:get', requestId: newRequestId() });
     else navigate('connection');
   });
+  window.onEllaContactPicked = (result) => {
+    if (!result || result.cancelled) { addMessage('Contact selection cancelled.', 'system'); return; }
+    if (result.error) { addMessage(result.error, 'system'); return; }
+    const card = document.createElement('div');
+    card.className = 'bubble ella';
+    const label = document.createElement('div');
+    label.textContent = 'Contact found: ' + result.name + ' · ' + result.number;
+    const call = document.createElement('button');
+    call.type = 'button';
+    call.className = 'btn primary';
+    call.style.marginTop = '9px';
+    call.textContent = 'Review and call';
+    call.addEventListener('click', () => {
+      if (window.confirm('Open your phone dialer for ' + result.name + ' (' + result.number + ')?')) {
+        window.EllaPhone.dial(result.number);
+      }
+    });
+    card.append(label, call);
+    messages.appendChild(card);
+    messages.scrollTop = messages.scrollHeight;
+  };
+
+  function tryNativeCallRequest(text) {
+    if (!window.EllaPhone || typeof window.EllaPhone.chooseContact !== 'function') return false;
+    const match = text.match(/^\\s*(?:ella[, ]+)?(?:please\\s+)?(?:call|phone|ring|dial)\\s+(.+?)\\s*[.!?]*\\s*$/i);
+    if (!match) return false;
+    const contactName = match[1].replace(/^(?:my contact named|the contact|my)\\s+/i, '').trim();
+    if (!contactName) return false;
+    addMessage(text, 'me');
+    addMessage('Looking for ' + contactName + ' in your phone contacts…', 'system');
+    window.EllaPhone.chooseContact(contactName, 'onEllaContactPicked');
+    return true;
+  }
+
   $('chatForm').addEventListener('submit', (event) => {
     event.preventDefault(); const text = input.value.trim(); if (!text) return;
+    if (tryNativeCallRequest(text)) { input.value = ''; return; }
     const id = 'web-' + (++requestId) + '-' + Date.now();
     if (transmit({ v: 1, type: 'chat:send', requestId: newRequestId(), text })) { addMessage(text, 'me'); input.value = ''; }
   });
