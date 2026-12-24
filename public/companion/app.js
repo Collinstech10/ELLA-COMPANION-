@@ -103,15 +103,16 @@
       return;
     }
 
-    if (data.type === 'camera:started') {
+    const cameraPayload = data.payload || data.data || data;
+    if (data.type === 'camera:started' || data.type === 'CAMERA_STARTED') {
       laptopCameraActive = true;
       setCameraStatus('Laptop webcam is active. Waiting for video frames…', true);
       return;
     }
-    if (data.type === 'camera:frame') {
-      const frame = data.dataUrl || data.frame || data.data;
+    if (data.type === 'camera:frame' || data.type === 'CAMERA_FRAME') {
+      const frame = cameraPayload.dataUrl || cameraPayload.jpegBase64 || cameraPayload.frame || cameraPayload.base64;
       if (typeof frame === 'string' && frame.length) {
-        $('laptopCameraImage').src = frame.startsWith('data:') ? frame : 'data:image/jpeg;base64,' + frame;
+        $('laptopCameraImage').src = frame.startsWith('data:') ? frame : 'data:' + (cameraPayload.mimeType || 'image/jpeg') + ';base64,' + frame;
         $('laptopCameraImage').hidden = false;
         $('cameraPlaceholder').hidden = true;
         laptopCameraActive = true;
@@ -119,17 +120,17 @@
       }
       return;
     }
-    if (data.type === 'camera:stopped') {
+    if (data.type === 'camera:stopped' || data.type === 'CAMERA_STOPPED') {
       stopLaptopCamera(false);
       $('cameraPlaceholder').textContent = 'Camera feed stopped by Ella Desktop.';
       return;
     }
-    if (data.type === 'camera:error') {
+    if (data.type === 'camera:error' || data.type === 'CAMERA_ERROR') {
       laptopCameraActive = false;
       $('laptopCameraImage').hidden = true;
       $('cameraPlaceholder').hidden = false;
-      $('cameraPlaceholder').textContent = data.message || 'Ella Desktop could not access the webcam.';
-      setCameraStatus(data.message || 'Camera access failed.', false);
+      $('cameraPlaceholder').textContent = cameraPayload.message || cameraPayload.error || 'Ella Desktop could not access the webcam.';
+      setCameraStatus(cameraPayload.message || cameraPayload.error || 'Camera access failed.', false);
       return;
     }
     if (data.type === 'chat:chunk') {
@@ -202,7 +203,7 @@
     $('stopLaptopCamera').disabled = !online || !active;
   }
   function stopLaptopCamera(sendStop = true) {
-    if (sendStop && online) transmit({ v: 1, type: 'event', event: 'CAMERA_STOP', payload: {} });
+    if (sendStop && online) transmit({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} });
     laptopCameraActive = false;
     $('laptopCameraImage').hidden = true;
     $('laptopCameraImage').removeAttribute('src');
@@ -216,7 +217,7 @@
     $('cameraPlaceholder').hidden = false;
     $('cameraPlaceholder').textContent = 'Waiting for Ella Desktop to activate the webcam…';
     setCameraStatus('Camera start requested. Check for a permission prompt on your laptop.', true);
-    transmit({ v: 1, type: 'event', event: 'REQUEST_CAMERA', payload: {} });
+    transmit({ v: 1, type: 'event', event: 'START_CAMERA_STREAM', payload: {} });
   });
   $('stopLaptopCamera').addEventListener('click', () => stopLaptopCamera(true));
   $('disconnectBtn').addEventListener('click', disconnect);
@@ -242,6 +243,11 @@
     recognition.onerror = () => { addMessage('Microphone input could not start. Check browser permission.', 'system'); recognition = null; $('voiceBtn').textContent = '🎙 Voice'; };
     recognition.start(); $('voiceBtn').textContent = 'Stop listening';
   });
-  window.addEventListener('beforeunload', () => { if (socket) socket.close(); });
+  window.addEventListener('beforeunload', () => {
+    if (socket && socket.readyState === WebSocket.OPEN && laptopCameraActive) {
+      try { socket.send(JSON.stringify({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} })); } catch {}
+    }
+    if (socket) socket.close();
+  });
   setStatus('Not connected');
 })();
