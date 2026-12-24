@@ -9,7 +9,7 @@
   let savedDeviceId = saved.deviceId || '';
 
   function navigate(page) {
-    const valid = ['home', 'chat', 'connection', 'settings'].includes(page) ? page : 'home';
+    const valid = ['home', 'chat', 'connection', 'camera', 'settings'].includes(page) ? page : 'home';
     document.querySelectorAll('.page').forEach(node => node.classList.toggle('active', node.id === valid + 'Page'));
     document.querySelectorAll('.nav-btn').forEach(node => node.classList.toggle('active', node.dataset.page === valid));
     if (valid === 'settings') $('settingsConnection').textContent = online ? 'Connected to your Ella Desktop.' : 'No desktop connected.';
@@ -101,6 +101,36 @@
       setStatus('Authentication failed');
       return;
     }
+
+    if (data.type === 'camera:started') {
+      laptopCameraActive = true;
+      setCameraStatus('Laptop webcam is active. Waiting for video frames…', true);
+      return;
+    }
+    if (data.type === 'camera:frame') {
+      const frame = data.dataUrl || data.frame || data.data;
+      if (typeof frame === 'string' && frame.length) {
+        $('laptopCameraImage').src = frame.startsWith('data:') ? frame : 'data:image/jpeg;base64,' + frame;
+        $('laptopCameraImage').hidden = false;
+        $('cameraPlaceholder').hidden = true;
+        laptopCameraActive = true;
+        setCameraStatus('Receiving live video from Ella Desktop.', true);
+      }
+      return;
+    }
+    if (data.type === 'camera:stopped') {
+      stopLaptopCamera(false);
+      $('cameraPlaceholder').textContent = 'Camera feed stopped by Ella Desktop.';
+      return;
+    }
+    if (data.type === 'camera:error') {
+      laptopCameraActive = false;
+      $('laptopCameraImage').hidden = true;
+      $('cameraPlaceholder').hidden = false;
+      $('cameraPlaceholder').textContent = data.message || 'Ella Desktop could not access the webcam.';
+      setCameraStatus(data.message || 'Camera access failed.', false);
+      return;
+    }
     if (data.type === 'chat:chunk') {
       const id = String(data.id || 'stream');
       let bubble = messages.querySelector('[data-stream-id="' + CSS.escape(id) + '"]');
@@ -163,6 +193,31 @@
     } catch (error) { setStatus('Connection failed'); addMessage(error.message, 'system'); }
   });
 
+
+  let laptopCameraActive = false;
+  function setCameraStatus(message, active = laptopCameraActive) {
+    $('cameraStatus').textContent = message;
+    $('startLaptopCamera').disabled = !online || active;
+    $('stopLaptopCamera').disabled = !online || !active;
+  }
+  function stopLaptopCamera(sendStop = true) {
+    if (sendStop && online) transmit({ v: 1, type: 'event', event: 'CAMERA_STOP', payload: {} });
+    laptopCameraActive = false;
+    $('laptopCameraImage').hidden = true;
+    $('laptopCameraImage').removeAttribute('src');
+    $('cameraPlaceholder').hidden = false;
+    $('cameraPlaceholder').textContent = 'Camera feed stopped.';
+    setCameraStatus('Camera is off.', false);
+  }
+  $('startLaptopCamera').addEventListener('click', () => {
+    if (!online) { setCameraStatus('Connect to Ella Desktop first.', false); return; }
+    laptopCameraActive = true;
+    $('cameraPlaceholder').hidden = false;
+    $('cameraPlaceholder').textContent = 'Waiting for Ella Desktop to activate the webcam…';
+    setCameraStatus('Camera start requested. Check for a permission prompt on your laptop.', true);
+    transmit({ v: 1, type: 'event', event: 'REQUEST_CAMERA', payload: {} });
+  });
+  $('stopLaptopCamera').addEventListener('click', () => stopLaptopCamera(true));
   $('disconnectBtn').addEventListener('click', disconnect);
   $('forgetBtn').addEventListener('click', forgetSaved);
   $('settingsForget').addEventListener('click', forgetSaved);
