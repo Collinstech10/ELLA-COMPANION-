@@ -6,6 +6,7 @@ on:
       - fix/android-webview-mic-permissions
     paths:
       - "android-app/**"
+      - "gradle.properties"
       - ".github/workflows/android-apk.yml"
   workflow_dispatch:
 
