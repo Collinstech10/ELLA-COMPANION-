@@ -294,15 +294,171 @@
     if (transmit({ v: 1, type: 'chat:send', requestId: newRequestId(), text })) { addMessage(text, 'me'); input.value = ''; }
   });
   $('clearBtn').addEventListener('click', () => { messages.innerHTML = '<div class="empty">Conversation cleared on this screen. Your desktop history is unchanged.</div>'; });
-  $('voiceBtn').addEventListener('click', () => {
+  // Keep voice input in an explicit state so browsers/WebViews that end
+  // SpeechRecognition after silence can recover without toggling the mic.
+  let voiceActive = false;
+  let voiceRestartTimer = null;
+  let voiceRestartAttempts = 0;
+  let voiceFatalError = false;
+  const voiceButton = $('voiceBtn');
+
+  function setVoiceButton(label, disabled = false) {
+    voiceButton.textContent = label;
+    voiceButton.disabled = disabled;
+    voiceButton.setAttribute('aria-pressed', voiceActive ? 'true' : 'false');
+  }
+
+  function clearVoiceRestart() {
+    if (voiceRestartTimer) {
+      clearTimeout(voiceRestartTimer);
+      voiceRestartTimer = null;
+    }
+  }
+
+  function stopVoiceInput(message = '') {
+    voiceActive = false;
+    voiceFatalError = false;
+    clearVoiceRestart();
+    const current = recognition;
+    recognition = null;
+    if (current) {
+      current.onend = null;
+      try { current.stop(); } catch {}
+      try { current.abort(); } catch {}
+    }
+    setVoiceButton('🎙 Voice');
+    if (message) addMessage(message, 'system');
+  }
+
+  function scheduleVoiceRestart(delay = 350) {
+    if (!voiceActive || voiceFatalError || voiceRestartTimer) return;
+    voiceRestartTimer = setTimeout(() => {
+      voiceRestartTimer = null;
+      startRecognitionSession();
+    }, delay);
+  }
+
+  function startRecognitionSession() {
+    if (!voiceActive || !navigator.onLine) {
+      if (!navigator.onLine) setVoiceButton('Waiting for internet…');
+      return;
+    }
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { addMessage('Voice input is not supported by this browser. You can still type to Ella.', 'system'); return; }
-    if (recognition) { recognition.stop(); recognition = null; $('voiceBtn').textContent = '🎙 Voice'; return; }
-    recognition = new SpeechRecognition(); recognition.lang = 'en-US'; recognition.interimResults = false; recognition.maxAlternatives = 1;
-    recognition.onresult = (event) => { input.value = event.results[0][0].transcript; if (!input.disabled) $('chatForm').requestSubmit(); };
-    recognition.onend = () => { recognition = null; $('voiceBtn').textContent = '🎙 Voice'; };
-    recognition.onerror = () => { addMessage('Microphone input could not start. Check browser permission.', 'system'); recognition = null; $('voiceBtn').textContent = '🎙 Voice'; };
-    recognition.start(); $('voiceBtn').textContent = 'Stop listening';
+    if (!SpeechRecognition) {
+      stopVoiceInput('Voice input is not supported by this browser. You can still type to Ella.');
+      return;
+    }
+
+    const instance = new SpeechRecognition();
+    recognition = instance;
+    instance.lang = 'en-US';
+    instance.continuous = true;
+    instance.interimResults = true;
+    instance.maxAlternatives = 1;
+
+    instance.onstart = () => {
+      if (recognition !== instance || !voiceActive) return;
+      voiceRestartAttempts = 0;
+      setVoiceButton('Listening… tap to stop');
+    };
+
+    instance.onresult = (event) => {
+      if (recognition !== instance || !voiceActive) return;
+      let finalText = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        if (result.isFinal && result[0]?.transcript) finalText += result[0].transcript;
+      }
+      const spoken = finalText.trim();
+      if (!spoken) return;
+      input.value = [input.value.trim(), spoken].filter(Boolean).join(' ').slice(0, 4000);
+      if (!input.disabled) $('chatForm').requestSubmit();
+    };
+
+    instance.onerror = (event) => {
+      if (recognition !== instance || !voiceActive) return;
+      const code = event.error || 'unknown';
+      if (code === 'not-allowed' || code === 'service-not-allowed' || code === 'language-not-supported') {
+        voiceFatalError = true;
+        stopVoiceInput('Microphone access was denied or speech recognition is unavailable. Allow microphone access for this site, then tap Voice again.');
+        return;
+      }
+      if (code === 'audio-capture') {
+        addMessage('The microphone became unavailable. Ella is retrying voice input; if it continues, check that no other app is using the microphone.', 'system');
+      } else if (code === 'network') {
+        addMessage('Speech service connection interrupted. Retrying voice input…', 'system');
+      } else if (code !== 'no-speech' && code !== 'aborted') {
+        addMessage('Voice input encountered an issue (' + code + '). Retrying…', 'system');
+      }
+    };
+
+    instance.onend = () => {
+      if (recognition !== instance) return;
+      recognition = null;
+      if (!voiceActive || voiceFatalError) {
+        setVoiceButton('🎙 Voice');
+        return;
+      }
+      voiceRestartAttempts += 1;
+      setVoiceButton('Reconnecting mic…');
+      scheduleVoiceRestart(Math.min(250 * Math.max(1, voiceRestartAttempts), 1800));
+    };
+
+    try {
+      instance.start();
+      setVoiceButton('Starting microphone…');
+    } catch (error) {
+      if (recognition === instance) recognition = null;
+      voiceRestartAttempts += 1;
+      if (voiceRestartAttempts > 5) {
+        stopVoiceInput('Could not restart the microphone. Check site microphone permission and try again.');
+        return;
+      }
+      setVoiceButton('Reconnecting mic…');
+      scheduleVoiceRestart(Math.min(300 * voiceRestartAttempts, 1800));
+    }
+  }
+
+  voiceButton.addEventListener('click', () => {
+    if (voiceActive) {
+      stopVoiceInput('Voice input stopped.');
+      return;
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      addMessage('Voice input is not supported by this browser. You can still type to Ella.', 'system');
+      return;
+    }
+    if (!window.isSecureContext) {
+      addMessage('Voice input requires a secure HTTPS connection.', 'system');
+      return;
+    }
+    voiceActive = true;
+    voiceRestartAttempts = 0;
+    voiceFatalError = false;
+    setVoiceButton('Starting microphone…');
+    startRecognitionSession();
+  });
+
+  window.addEventListener('online', () => {
+    if (voiceActive && !recognition) scheduleVoiceRestart(250);
+  });
+  window.addEventListener('offline', () => {
+    if (voiceActive) setVoiceButton('Waiting for internet…');
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (!voiceActive) return;
+    if (document.hidden) {
+      clearVoiceRestart();
+      const current = recognition;
+      recognition = null;
+      if (current) {
+        current.onend = null;
+        try { current.stop(); } catch {}
+      }
+      return;
+    }
+    if (!recognition) scheduleVoiceRestart(300);
   });
   window.addEventListener('beforeunload', () => {
     if (socket && socket.readyState === WebSocket.OPEN && (laptopCameraActive || laptopCameraStarting)) {
