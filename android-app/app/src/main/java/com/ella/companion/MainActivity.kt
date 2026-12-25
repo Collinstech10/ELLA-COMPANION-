@@ -8,10 +8,10 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.ContactsContract
 import android.webkit.JavascriptInterface
+import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -22,12 +22,27 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private var pendingCallback: String? = null
     private var pendingSearch = ""
+    private var pendingWebPermissionRequest: PermissionRequest? = null
 
     private val contactsPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) showMatchingContacts(pendingSearch)
         else sendCallback(pendingCallback, JSONObject().put("error", "Contacts permission was denied."))
+    }
+
+    private val microphonePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val request = pendingWebPermissionRequest
+        pendingWebPermissionRequest = null
+        if (request != null) {
+            if (granted && isTrustedMicrophoneRequest(request)) {
+                request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+            } else {
+                request.deny()
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -37,10 +52,45 @@ class MainActivity : AppCompatActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.mediaPlaybackRequiresUserGesture = true
-        webView.webChromeClient = WebChromeClient()
+        webView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    if (!isTrustedMicrophoneRequest(request)) {
+                        request.deny()
+                        return@runOnUiThread
+                    }
+
+                    if (ContextCompat.checkSelfPermission(
+                            this@MainActivity,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                    ) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        pendingWebPermissionRequest?.deny()
+                        pendingWebPermissionRequest = request
+                        microphonePermission.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (pendingWebPermissionRequest == request) {
+                    pendingWebPermissionRequest = null
+                }
+            }
+        }
         webView.webViewClient = WebViewClient()
         webView.addJavascriptInterface(EllaPhoneBridge(), "EllaPhone")
         webView.loadUrl("https://ella-companion.vercel.app/companion/")
+    }
+
+    private fun isTrustedMicrophoneRequest(request: PermissionRequest): Boolean {
+        val origin = request.origin
+        return origin.scheme == "https" &&
+            origin.host == "ella-companion.vercel.app" &&
+            request.resources.isNotEmpty() &&
+            request.resources.all { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
     }
 
     inner class EllaPhoneBridge {
@@ -124,5 +174,15 @@ class MainActivity : AppCompatActivity() {
 
     override fun onBackPressed() {
         if (::webView.isInitialized && webView.canGoBack()) webView.goBack() else super.onBackPressed()
+    }
+
+    override fun onDestroy() {
+        pendingWebPermissionRequest?.deny()
+        pendingWebPermissionRequest = null
+        if (::webView.isInitialized) {
+            webView.stopLoading()
+            webView.destroy()
+        }
+        super.onDestroy()
     }
 }
