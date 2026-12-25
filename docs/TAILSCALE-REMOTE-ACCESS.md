@@ -18,7 +18,7 @@ No Supabase is required. Do not put file contents, chat history, model data, or 
 2. Sign both devices into the same tailnet and approve them in the Tailscale admin console.
 3. Enable MagicDNS and HTTPS certificates for the tailnet.
 4. Start the Ella Desktop bridge on loopback only, for example `http://127.0.0.1:8765`.
-5. From an elevated Windows Terminal, run `tailscale serve --bg 8765`.
+5. Run `tailscale serve --bg 8765` in Windows Terminal. Port forwarding with Serve does not require an elevated terminal.
 6. Run `tailscale serve status`. Tailscale prints a private HTTPS hostname such as `https://pc-name.tailnet-name.ts.net`.
 7. Set the desktop QR payload endpoint to `wss://pc-name.tailnet-name.ts.net/ella`.
 8. Connect Tailscale on Android, scan the desktop QR code, and approve the phone on the PC.
