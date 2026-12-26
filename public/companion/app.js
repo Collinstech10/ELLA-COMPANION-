@@ -3,16 +3,19 @@
   const status = $('status'), statusText = $('statusText'), endpoint = $('endpoint'), token = $('token');
   const messages = $('messages'), input = $('messageInput'), send = $('sendBtn'), subtitle = $('chatSubtitle');
   let socket = null, recognition = null, requestId = 0, online = false, pairing = null, pendingPairRequestId = null;
+  let voiceReplies = localStorage.getItem('ella-voice-replies') !== 'false';
+  let voiceActive = false, nativeVoicePending = false;
   const saved = (() => { try { return JSON.parse(localStorage.getItem('ella-companion-settings') || '{}'); } catch { return {}; } })();
   endpoint.value = saved.endpoint || '';
   token.value = saved.credential || saved.token || '';
   let savedDeviceId = saved.deviceId || '';
 
   function navigate(page) {
-    const valid = ['home', 'chat', 'connection', 'camera', 'settings'].includes(page) ? page : 'home';
+    const valid = ['home', 'chat', 'voice', 'connection', 'camera', 'settings'].includes(page) ? page : 'voice';
     document.querySelectorAll('.page').forEach(node => node.classList.toggle('active', node.id === valid + 'Page'));
     document.querySelectorAll('.nav-btn').forEach(node => node.classList.toggle('active', node.dataset.page === valid));
     if (valid === 'settings') $('settingsConnection').textContent = online ? 'Connected to your Ella Desktop.' : 'No desktop connected.';
+    if (valid === 'voice') updateVoiceUi('Tap Ella to talk', 'idle');
     window.scrollTo({top: 0, behavior: 'smooth'});
   }
   document.querySelectorAll('[data-page]').forEach(button => button.addEventListener('click', () => navigate(button.dataset.page)));
@@ -147,11 +150,11 @@
       if (!bubble) { bubble = addMessage('', 'ella'); bubble.dataset.streamId = id; }
       bubble.textContent += String(data.text || data.chunk || '');
       messages.scrollTop = messages.scrollHeight;
-      if (data.done) delete bubble.dataset.streamId;
+      if (data.done) { delete bubble.dataset.streamId; speakElla(bubble.textContent); }
       return;
     }
     if (data.type === 'chat:complete') {
-      if (data.text) addMessage(data.text, 'ella');
+      if (data.text) { addMessage(data.text, 'ella'); speakElla(data.text); }
       return;
     }
     if (data.type === 'status:update' || data.type === 'status') {
@@ -160,7 +163,7 @@
       return;
     }
     if (data.type === 'chat:response' || data.type === 'message' || data.type === 'assistant') {
-      addMessage(data.text || data.message || '', 'ella');
+      const reply = data.text || data.message || ''; addMessage(reply, 'ella'); speakElla(reply);
       return;
     }
     if (data.type === 'connection:close') {
@@ -169,7 +172,7 @@
       return;
     }
     if (data.type === 'pong' || data.type === 'ping') return;
-    if (data.message || data.text) addMessage(data.text || data.message, 'ella');
+    if (data.message || data.text) const reply = data.text || data.message; addMessage(reply, 'ella'); speakElla(reply);
   }
 
   $('connectForm').addEventListener('submit', (event) => {
@@ -287,23 +290,131 @@
     return true;
   }
 
+  function sendChatText(text, fromVoice = false) {
+    const clean = String(text || '').trim();
+    if (!clean) return false;
+    if (tryNativeCallRequest(clean)) { if (fromVoice) $('voiceTranscript').textContent = '“' + clean + '”'; return true; }
+    if (transmit({ v: 1, type: 'chat:send', requestId: newRequestId(), text: clean })) {
+      addMessage(clean, 'me');
+      if (fromVoice) {
+        $('voiceTranscript').textContent = '“' + clean + '”';
+        updateVoiceUi('Ella is thinking…', 'thinking');
+      }
+      return true;
+    }
+    return false;
+  }
   $('chatForm').addEventListener('submit', (event) => {
-    event.preventDefault(); const text = input.value.trim(); if (!text) return;
-    if (tryNativeCallRequest(text)) { input.value = ''; return; }
-    const id = 'web-' + (++requestId) + '-' + Date.now();
-    if (transmit({ v: 1, type: 'chat:send', requestId: newRequestId(), text })) { addMessage(text, 'me'); input.value = ''; }
+    event.preventDefault();
+    const text = input.value.trim();
+    if (sendChatText(text, false)) input.value = '';
   });
   $('clearBtn').addEventListener('click', () => { messages.innerHTML = '<div class="empty">Conversation cleared on this screen. Your desktop history is unchanged.</div>'; });
-  $('voiceBtn').addEventListener('click', () => {
+  function updateVoiceUi(label, state = 'idle') {
+    const page = $('voicePage');
+    if (!page) return;
+    page.classList.toggle('listening', state === 'listening');
+    page.classList.toggle('speaking', state === 'speaking');
+    $('voiceState').textContent = label;
+    $('voiceStartBtn').textContent = state === 'listening' ? 'Stop listening' : state === 'thinking' ? 'Ella is thinking…' : 'Talk to Ella';
+    $('voiceOrb').setAttribute('aria-label', state === 'listening' ? 'Stop listening' : 'Start talking to Ella');
+  }
+  function speakElla(text) {
+    if (!voiceReplies || !('speechSynthesis' in window) || !String(text || '').trim()) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(String(text).trim());
+    utterance.lang = 'en-US';
+    utterance.rate = 1;
+    utterance.pitch = 1.02;
+    utterance.onstart = () => updateVoiceUi('Ella is speaking…', 'speaking');
+    utterance.onend = () => updateVoiceUi('Tap Ella whenever you want to talk', 'idle');
+    utterance.onerror = () => updateVoiceUi('Tap Ella to talk', 'idle');
+    window.speechSynthesis.speak(utterance);
+  }
+  function handleVoiceText(text) {
+    const clean = String(text || '').trim();
+    if (!clean) { updateVoiceUi('I didn’t catch that. Tap to try again.', 'idle'); return; }
+    $('voiceTranscript').textContent = '“' + clean + '”';
+    sendChatText(clean, true);
+  }
+  window.onEllaNativeVoiceResult = (result) => {
+    nativeVoicePending = false;
+    if (result && result.text) handleVoiceText(result.text);
+    else updateVoiceUi(result?.error || 'Voice input was cancelled. Tap to try again.', 'idle');
+  };
+  function stopVoiceCapture() {
+    if (recognition) { try { recognition.stop(); } catch {} recognition = null; }
+    voiceActive = false;
+    nativeVoicePending = false;
+    updateVoiceUi('Tap Ella to talk', 'idle');
+    $('voiceBtn').textContent = '🎙 Voice';
+  }
+  function startVoiceCapture() {
+    if (!online) {
+      updateVoiceUi('Connect your PC first to talk to Ella', 'idle');
+      addMessage('Connect this phone to Ella Desktop before sending voice requests.', 'system');
+      navigate('connection');
+      return;
+    }
+    if (recognition || nativeVoicePending || voiceActive) { stopVoiceCapture(); return; }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SpeechRecognition) { addMessage('Voice input is not supported by this browser. You can still type to Ella.', 'system'); return; }
-    if (recognition) { recognition.stop(); recognition = null; $('voiceBtn').textContent = '🎙 Voice'; return; }
-    recognition = new SpeechRecognition(); recognition.lang = 'en-US'; recognition.interimResults = false; recognition.maxAlternatives = 1;
-    recognition.onresult = (event) => { input.value = event.results[0][0].transcript; if (!input.disabled) $('chatForm').requestSubmit(); };
-    recognition.onend = () => { recognition = null; $('voiceBtn').textContent = '🎙 Voice'; };
-    recognition.onerror = () => { addMessage('Microphone input could not start. Check browser permission.', 'system'); recognition = null; $('voiceBtn').textContent = '🎙 Voice'; };
-    recognition.start(); $('voiceBtn').textContent = 'Stop listening';
+    if (SpeechRecognition) {
+      try {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'en-US';
+        recognition.interimResults = true;
+        recognition.maxAlternatives = 1;
+        voiceActive = true;
+        updateVoiceUi('Listening… speak naturally', 'listening');
+        $('voiceBtn').textContent = 'Stop listening';
+        recognition.onresult = (event) => {
+          let transcript = '';
+          for (let i = event.resultIndex; i < event.results.length; i++) transcript += event.results[i][0].transcript;
+          if (transcript) $('voiceTranscript').textContent = '“' + transcript + '”';
+          const finalResult = Array.from(event.results).some(result => result.isFinal);
+          if (finalResult) {
+            const finalText = Array.from(event.results).filter(result => result.isFinal).map(result => result[0].transcript).join(' ').trim();
+            handleVoiceText(finalText);
+            try { recognition?.stop(); } catch {}
+          }
+        };
+        recognition.onend = () => { recognition = null; voiceActive = false; $('voiceBtn').textContent = '🎙 Voice'; if (!$('voicePage').classList.contains('thinking')) updateVoiceUi('Tap Ella to talk', 'idle'); };
+        recognition.onerror = (event) => {
+          recognition = null; voiceActive = false; $('voiceBtn').textContent = '🎙 Voice';
+          updateVoiceUi(event.error === 'not-allowed' ? 'Allow microphone access in your browser settings' : 'Microphone unavailable. Tap to try again.', 'idle');
+        };
+        recognition.start();
+        return;
+      } catch (error) {
+        recognition = null; voiceActive = false;
+      }
+    }
+    if (window.EllaPhone && typeof window.EllaPhone.startVoiceRecognition === 'function') {
+      nativeVoicePending = true;
+      updateVoiceUi('Opening your phone microphone…', 'listening');
+      window.EllaPhone.startVoiceRecognition('onEllaNativeVoiceResult');
+      return;
+    }
+    updateVoiceUi('Voice recognition is not supported here. Try Chrome or the Ella Android app.', 'idle');
+    addMessage('This browser does not provide speech recognition. Open Ella Companion in Chrome or update the Android app.', 'system');
+  }
+  $('voiceOrb').addEventListener('click', startVoiceCapture);
+  $('voiceStartBtn').addEventListener('click', startVoiceCapture);
+  $('voiceBtn').addEventListener('click', startVoiceCapture);
+  $('voiceReplyToggle').addEventListener('click', () => {
+    voiceReplies = !voiceReplies;
+    localStorage.setItem('ella-voice-replies', String(voiceReplies));
+    $('voiceReplyToggle').textContent = voiceReplies ? '🔊 Voice replies on' : '🔇 Voice replies off';
+    $('voiceReplyToggle').setAttribute('aria-pressed', String(voiceReplies));
+    if (!voiceReplies && 'speechSynthesis' in window) window.speechSynthesis.cancel();
   });
+  $('voiceReplyToggle').textContent = voiceReplies ? '🔊 Voice replies on' : '🔇 Voice replies off';
+  $('voiceReplyToggle').setAttribute('aria-pressed', String(voiceReplies));
+  document.querySelectorAll('[data-voice-prompt]').forEach(button => button.addEventListener('click', () => {
+    if (!online) { navigate('connection'); return; }
+    sendChatText(button.dataset.voicePrompt, true);
+  }));
   window.addEventListener('beforeunload', () => {
     if (socket && socket.readyState === WebSocket.OPEN && (laptopCameraActive || laptopCameraStarting)) {
       try { socket.send(JSON.stringify({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} })); } catch {}
@@ -311,4 +422,5 @@
     if (socket) socket.close();
   });
   setStatus('Not connected');
+  navigate('voice');
 })();
