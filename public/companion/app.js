@@ -196,8 +196,16 @@
       return;
     }
     if (data.type === 'connection:close') {
-      addMessage(data.message || 'Ella Desktop closed this connection.', 'system');
-      disconnect();
+      addMessage(data.message || 'Ella Desktop closed this connection. Reconnecting…', 'system');
+      // Treat a remote close as a transport loss, not a user-requested disconnect.
+      // The close handler below will preserve credentials and schedule a retry.
+      if (socket === ws) {
+        try { ws.close(4000, 'Desktop requested reconnect'); } catch {
+          socket = null;
+          connectionInProgress = false;
+          scheduleReconnect('Desktop connection closed');
+        }
+      }
       return;
     }
     if (data.type === 'pong' || data.type === 'ping') return;
@@ -278,11 +286,37 @@
       setStatus('Phone is offline · waiting for network');
     }
   });
+  let hiddenAt = 0;
+  function refreshConnectionAfterResume(reason) {
+    if (!canReconnect()) return;
+    reconnectAttempts = 0;
+    clearReconnectTimer();
+    // Android may suspend networking while the app is backgrounded. A socket can
+    // still report OPEN after resume even though its underlying route is stale.
+    if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+      const stale = socket;
+      socket = null;
+      connectionInProgress = false;
+      try { stale.close(4001, 'Companion resumed; refreshing connection'); } catch {}
+    }
+    scheduleReconnect(reason);
+  }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && canReconnect() &&
-        (!socket || socket.readyState === WebSocket.CLOSED)) {
-      reconnectAttempts = 0;
-      scheduleReconnect('Resuming connection');
+    if (document.visibilityState === 'hidden') {
+      hiddenAt = Date.now();
+      return;
+    }
+    if (document.visibilityState === 'visible' && hiddenAt && Date.now() - hiddenAt > 8000) {
+      hiddenAt = 0;
+      refreshConnectionAfterResume('Restoring desktop connection');
+    }
+  });
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) refreshConnectionAfterResume('Restoring desktop connection');
+  });
+  window.addEventListener('focus', () => {
+    if (canReconnect() && (!socket || socket.readyState === WebSocket.CLOSED)) {
+      scheduleReconnect('Checking desktop connection');
     }
   });
 
