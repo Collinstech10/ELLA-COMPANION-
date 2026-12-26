@@ -150,10 +150,11 @@
       if (!bubble) { bubble = addMessage('', 'ella'); bubble.dataset.streamId = id; }
       bubble.textContent += String(data.text || data.chunk || '');
       messages.scrollTop = messages.scrollHeight;
-      if (data.done) { delete bubble.dataset.streamId; speakElla(bubble.textContent); }
+      if (data.done) { delete bubble.dataset.streamId; updateVoiceUi('Ella replied. Tap whenever you want to talk again.', 'idle'); speakElla(bubble.textContent); }
       return;
     }
     if (data.type === 'chat:complete') {
+      updateVoiceUi('Ella replied. Tap whenever you want to talk again.', 'idle');
       if (data.text) { addMessage(data.text, 'ella'); speakElla(data.text); }
       return;
     }
@@ -163,7 +164,7 @@
       return;
     }
     if (data.type === 'chat:response' || data.type === 'message' || data.type === 'assistant') {
-      const reply = data.text || data.message || ''; addMessage(reply, 'ella'); speakElla(reply);
+      const reply = data.text || data.message || ''; updateVoiceUi('Ella replied. Tap whenever you want to talk again.', 'idle'); addMessage(reply, 'ella'); speakElla(reply);
       return;
     }
     if (data.type === 'connection:close') {
@@ -172,7 +173,7 @@
       return;
     }
     if (data.type === 'pong' || data.type === 'ping') return;
-    if (data.message || data.text) { const reply = data.text || data.message; addMessage(reply, 'ella'); speakElla(reply); }
+    if (data.message || data.text) { const reply = data.text || data.message; updateVoiceUi('Ella replied. Tap whenever you want to talk again.', 'idle'); addMessage(reply, 'ella'); speakElla(reply); }
   }
 
   $('connectForm').addEventListener('submit', (event) => {
