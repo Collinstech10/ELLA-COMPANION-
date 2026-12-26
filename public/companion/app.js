@@ -258,25 +258,22 @@
     else navigate('connection');
   });
   window.onEllaContactPicked = (result) => {
-    if (!result || result.cancelled) { addMessage('Contact selection cancelled.', 'system'); return; }
-    if (result.error) { addMessage(result.error, 'system'); return; }
+    if (!result || result.cancelled) { updateVoiceUi('Call cancelled. Tap Ella to talk again.', 'idle'); addMessage('Contact selection cancelled.', 'system'); return; }
+    if (result.error) { updateVoiceUi(result.error, 'idle'); addMessage(result.error, 'system'); return; }
     const card = document.createElement('div');
     card.className = 'bubble ella';
     const label = document.createElement('div');
-    label.textContent = 'Contact found: ' + result.name + ' · ' + result.number;
-    const call = document.createElement('button');
-    call.type = 'button';
-    call.className = 'btn primary';
-    call.style.marginTop = '9px';
-    call.textContent = 'Review and call';
-    call.addEventListener('click', () => {
-      if (window.confirm('Open your phone dialer for ' + result.name + ' (' + result.number + ')?')) {
-        window.EllaPhone.dial(result.number);
-      }
-    });
-    card.append(label, call);
+    label.textContent = 'Ella found ' + result.name + ' · ' + result.number;
+    card.append(label);
     messages.appendChild(card);
     messages.scrollTop = messages.scrollHeight;
+    updateVoiceUi('Contact found: ' + result.name, 'idle');
+    if (window.confirm('Call ' + result.name + ' now? Your phone dialer will open with the number ready.')) {
+      window.EllaPhone.dial(result.number);
+      addMessage('Opening your phone dialer for ' + result.name + '…', 'system');
+    } else {
+      addMessage('Call cancelled.', 'system');
+    }
   };
 
   function tryNativeCallRequest(text) {
@@ -336,6 +333,12 @@
     const clean = String(text || '').trim();
     if (!clean) { updateVoiceUi('I didn’t catch that. Tap to try again.', 'idle'); return; }
     $('voiceTranscript').textContent = '“' + clean + '”';
+    if (tryNativeCallRequest(clean)) { updateVoiceUi('Finding that contact…', 'thinking'); return; }
+    if (!online) {
+      updateVoiceUi('Connect your PC to chat with Ella', 'idle');
+      addMessage('Your phone can handle “call [contact]” directly. Connect Ella Desktop for other voice requests.', 'system');
+      return;
+    }
     sendChatText(clean, true);
   }
   window.onEllaNativeVoiceResult = (result) => {
@@ -351,12 +354,6 @@
     $('voiceBtn').textContent = '🎙 Voice';
   }
   function startVoiceCapture() {
-    if (!online) {
-      updateVoiceUi('Connect your PC first to talk to Ella', 'idle');
-      addMessage('Connect this phone to Ella Desktop before sending voice requests.', 'system');
-      navigate('connection');
-      return;
-    }
     if (recognition || nativeVoicePending || voiceActive) { stopVoiceCapture(); return; }
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
