@@ -1,4 +1,4 @@
-const CACHE = 'ella-companion-shell-v7';
+const CACHE = 'ella-companion-shell-v8';
 const ASSETS = ['./', './index.html', './app.js', './voice.css', './qr-pairing.js', './manifest.webmanifest', './icon.svg'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting()));
