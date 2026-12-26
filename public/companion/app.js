@@ -172,7 +172,7 @@
       return;
     }
     if (data.type === 'pong' || data.type === 'ping') return;
-    if (data.message || data.text) const reply = data.text || data.message; addMessage(reply, 'ella'); speakElla(reply);
+    if (data.message || data.text) { const reply = data.text || data.message; addMessage(reply, 'ella'); speakElla(reply); }
   }
 
   $('connectForm').addEventListener('submit', (event) => {
@@ -379,7 +379,7 @@
             try { recognition?.stop(); } catch {}
           }
         };
-        recognition.onend = () => { recognition = null; voiceActive = false; $('voiceBtn').textContent = '🎙 Voice'; if (!$('voicePage').classList.contains('thinking')) updateVoiceUi('Tap Ella to talk', 'idle'); };
+        recognition.onend = () => { recognition = null; voiceActive = false; $('voiceBtn').textContent = '🎙 Voice'; if ($('voiceState').textContent !== 'Ella is thinking…') updateVoiceUi('Tap Ella to talk', 'idle'); };
         recognition.onerror = (event) => {
           recognition = null; voiceActive = false; $('voiceBtn').textContent = '🎙 Voice';
           updateVoiceUi(event.error === 'not-allowed' ? 'Allow microphone access in your browser settings' : 'Microphone unavailable. Tap to try again.', 'idle');
