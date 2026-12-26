@@ -2,6 +2,7 @@ package com.ella.companion
 
 import android.Manifest
 import android.content.Intent
+import android.speech.RecognizerIntent
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
@@ -22,6 +23,26 @@ class MainActivity : AppCompatActivity() {
     private lateinit var webView: WebView
     private var pendingCallback: String? = null
     private var pendingSearch = ""
+    private var pendingVoiceCallback: String? = null
+
+
+    private val voicePermission = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) launchVoiceRecognizer()
+        else sendCallback(pendingVoiceCallback, JSONObject().put("error", "Microphone permission was denied."))
+    }
+
+    private val voiceResult = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spoken = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()
+        if (result.resultCode == RESULT_OK && !spoken.isNullOrBlank()) {
+            sendCallback(pendingVoiceCallback, JSONObject().put("text", spoken))
+        } else {
+            sendCallback(pendingVoiceCallback, JSONObject().put("cancelled", true))
+        }
+    }
 
     private val contactsPermission = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -62,12 +83,40 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun startVoiceRecognition(callback: String) {
+            runOnUiThread {
+                pendingVoiceCallback = callback
+                if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO)
+                    == PackageManager.PERMISSION_GRANTED) {
+                    launchVoiceRecognizer()
+                } else {
+                    voicePermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+        }
+
+        @JavascriptInterface
         fun dial(number: String) {
             runOnUiThread {
                 val clean = number.trim()
                 if (clean.isBlank()) return@runOnUiThread
                 startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(clean))))
             }
+        }
+    }
+
+
+    private fun launchVoiceRecognizer() {
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, "Talk to Ella")
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        try {
+            voiceResult.launch(intent)
+        } catch (_: Exception) {
+            sendCallback(pendingVoiceCallback, JSONObject().put("error", "Speech recognition is unavailable on this device."))
         }
     }
 

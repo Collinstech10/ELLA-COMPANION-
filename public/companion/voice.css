@@ -1,0 +1,39 @@
+:root{--voice-violet:#a855f7;--voice-cyan:#22d3ee}
+.voice-page{padding-top:clamp(18px,4vh,42px);text-align:center;min-height:calc(100dvh - 150px)}
+.voice-greeting h1{font-size:clamp(36px,9vw,54px);line-height:1.05;letter-spacing:-2px;margin:8px 0}
+.voice-greeting h1 span{color:var(--pink)}
+.voice-greeting p{color:var(--muted);font-size:14px;margin:0 auto;max-width:300px}
+.voice-stage{height:clamp(210px,34vh,300px);display:grid;place-items:center;position:relative;margin:4px auto 0}
+.voice-orbit{position:absolute;border:1px solid #a855f744;border-radius:50%;pointer-events:none}
+.orbit-one{width:190px;height:190px;box-shadow:0 0 40px #a855f722,inset 0 0 30px #a855f711}
+.orbit-two{width:235px;height:235px;border-style:dashed;border-color:#22d3ee33;animation:ellaOrbit 22s linear infinite}
+.voice-orb{position:relative;z-index:1;width:154px;height:154px;border:1px solid #d8b4fe88;border-radius:50%;padding:10px;background:radial-gradient(circle at 35% 25%,#f0abfc,#9333ea 40%,#271044 76%);box-shadow:0 0 25px #a855f799,0 0 75px #7c3aed55,inset 0 0 25px #ffffff44;transition:transform .2s,box-shadow .2s}
+.voice-orb:active{transform:scale(.96)}
+.orb-core{display:grid;place-items:center;position:relative;width:100%;height:100%;border:1px solid #ffffff55;border-radius:50%;background:radial-gradient(circle at 50% 35%,#3b1765,#160c2a 78%)}
+.orb-letter{font-size:68px;font-weight:900;letter-spacing:-7px;color:#f5d0fe;text-shadow:0 0 20px #e879f9}
+.orb-mic{position:absolute;right:12px;bottom:11px;width:34px;height:34px;border:1px solid #67e8f988;border-radius:50%;display:grid;place-items:center;background:#0e7490;color:white;font-size:15px}
+.voice-page.listening .voice-orb{animation:ellaPulse 1.35s ease-in-out infinite;box-shadow:0 0 35px #22d3eeaa,0 0 100px #a855f788}
+.voice-page.listening .orb-mic{background:#0891b2}
+.voice-page.speaking .voice-orb{box-shadow:0 0 35px #c084fcaa,0 0 100px #7c3aed88}
+.voice-bars{position:absolute;bottom:7px;display:flex;align-items:center;gap:4px;height:27px;opacity:.25}
+.voice-bars i{width:3px;height:6px;border-radius:8px;background:linear-gradient(#22d3ee,#c084fc)}
+.voice-page.listening .voice-bars,.voice-page.speaking .voice-bars{opacity:1}
+.voice-page.listening .voice-bars i,.voice-page.speaking .voice-bars i{animation:ellaWave .65s ease-in-out infinite alternate}
+.voice-bars i:nth-child(2n){animation-delay:.12s}.voice-bars i:nth-child(3n){animation-delay:.25s}.voice-bars i:nth-child(4n){animation-delay:.36s}
+.voice-state{font-size:13px;font-weight:800;color:#e9d5ff;margin-top:0}
+.voice-transcript{max-width:470px;min-height:44px;margin:10px auto 15px;padding:11px 15px;border:1px solid #a855f744;border-radius:14px;background:#24133188;color:#e9d5ff;font-size:12px}
+.voice-actions{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}
+.voice-actions .btn{min-width:132px}
+.voice-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:22px auto 12px;max-width:520px}
+.voice-shortcuts button{min-height:72px;padding:10px 5px;border:1px solid #a855f733;border-radius:13px;background:#21152c;color:#f4e8ff;font-size:10px}
+.voice-shortcuts span{display:block;color:#c084fc;font-size:19px;margin-bottom:3px}
+.voice-footnote{max-width:400px;margin:10px auto 14px;color:var(--muted);font-size:10px}
+.voice-nav{position:relative;color:#e9d5ff!important}
+.voice-nav span{width:39px;height:39px;display:grid;place-items:center;margin-top:-22px;border-radius:50%;font-size:21px!important;background:linear-gradient(145deg,#c084fc,#7c3aed);border:2px solid #f5d0fe;color:#fff;box-shadow:0 0 20px #a855f788}
+.voice-nav.active{background:transparent!important}
+.bottom-nav{grid-template-columns:repeat(5,1fr)}
+@keyframes ellaOrbit{to{transform:rotate(360deg)}}
+@keyframes ellaPulse{50%{transform:scale(1.045)}}
+@keyframes ellaWave{from{height:5px}to{height:25px}}
+@media(max-width:390px){.voice-stage{height:225px}.voice-orb{width:138px;height:138px}.orbit-one{width:170px;height:170px}.orbit-two{width:205px;height:205px}.voice-shortcuts{gap:5px}.voice-shortcuts button{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.voice-orbit,.voice-page.listening .voice-orb,.voice-page.listening .voice-bars i,.voice-page.speaking .voice-bars i{animation:none}}
