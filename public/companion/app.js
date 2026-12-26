@@ -45,7 +45,33 @@
     if (!socket || socket.readyState !== WebSocket.OPEN) { addMessage('Not connected to Ella Desktop.', 'system'); return false; }
     socket.send(JSON.stringify(payload)); return true;
   }
+  let reconnectTimer = null;
+  let reconnectAttempts = 0;
+  let userDisconnected = false;
+  let connectionInProgress = false;
+  const reconnectDelays = [1000, 2000, 4000, 8000, 15000, 30000];
+
+  function clearReconnectTimer() {
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  }
+  function canReconnect() {
+    return !userDisconnected && navigator.onLine && !!endpoint.value.trim() &&
+      /^wss:\/\//i.test(endpoint.value.trim()) && !!token.value.trim() && !!savedDeviceId;
+  }
+  function scheduleReconnect(reason = 'Connection lost') {
+    if (!canReconnect() || reconnectTimer || connectionInProgress) return;
+    const delay = reconnectDelays[Math.min(reconnectAttempts, reconnectDelays.length - 1)];
+    reconnectAttempts += 1;
+    setStatus(reason + ' · retrying in ' + Math.ceil(delay / 1000) + 's');
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      if (canReconnect()) openConnection();
+    }, delay);
+  }
   function disconnect() {
+    userDisconnected = true;
+    clearReconnectTimer();
+    connectionInProgress = false;
     // Stop a remote webcam session before closing the authenticated socket.
     if (socket && socket.readyState === WebSocket.OPEN && (laptopCameraActive || laptopCameraStarting)) {
       try { socket.send(JSON.stringify({ v: 1, type: 'event', event: 'STOP_CAMERA_STREAM', payload: {} })); } catch {}
@@ -101,6 +127,8 @@
       localStorage.setItem('ella-companion-settings', JSON.stringify({ endpoint: endpoint.value.trim(), deviceId, credential }));
       token.value = credential;
       setStatus('Connected', true);
+      reconnectAttempts = 0;
+      clearReconnectTimer();
       addMessage('Connected. I’m here—what shall we work on?', 'ella');
       navigate('chat');
       return;
@@ -176,17 +204,19 @@
     if (data.message || data.text) { const reply = data.text || data.message; updateVoiceUi('Ella replied. Tap whenever you want to talk again.', 'idle'); addMessage(reply, 'ella'); speakElla(reply); }
   }
 
-  $('connectForm').addEventListener('submit', (event) => {
-    event.preventDefault();
+  function openConnection() {
     const url = endpoint.value.trim(), secret = token.value.trim();
-    if (!/^wss:\/\//i.test(url)) { addMessage('For safety, use a secure wss:// bridge address.', 'system'); return; }
-    if (!window.ellaPairing && (!secret || !savedDeviceId)) { addMessage('To connect this phone for the first time, scan a fresh pairing QR code from Ella Desktop. Reconnection requires the saved device ID and credential.', 'system'); return; }
-    disconnect();
+    if (!/^wss:\/\//i.test(url)) { setStatus('Enter a secure bridge address'); return; }
+    if (!window.ellaPairing && (!secret || !savedDeviceId)) { setStatus('Pair this phone first'); return; }
+    if (connectionInProgress || (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING))) return;
+    clearReconnectTimer();
+    connectionInProgress = true;
     try {
       const ws = new WebSocket(url); socket = ws;
       setStatus('Connecting…');
       ws.addEventListener('open', () => {
         if (socket !== ws) return;
+        connectionInProgress = false;
         if (window.ellaPairing?.pairingToken) {
           pairing = window.ellaPairing;
           pendingPairRequestId = newRequestId();
@@ -205,13 +235,55 @@
       ws.addEventListener('close', () => {
         if (socket === ws) {
           socket = null;
+          connectionInProgress = false;
           pairing = null;
           resetLaptopCameraUi('Desktop connection lost. Camera is off.');
-          setStatus('Disconnected');
+          if (canReconnect()) scheduleReconnect('Connection lost');
+          else setStatus('Disconnected');
         }
       });
-      ws.addEventListener('error', () => { if (socket === ws) { setStatus('Connection error'); addMessage('Could not reach the desktop bridge. Check that Ella Desktop bridge is running and its trusted TLS address is correct.', 'system'); } });
-    } catch (error) { setStatus('Connection failed'); addMessage(error.message, 'system'); }
+      ws.addEventListener('error', () => {
+        if (socket === ws) {
+          connectionInProgress = false;
+          setStatus('Connection error');
+          addMessage('Connection interrupted. Ella will retry automatically when the bridge is reachable.', 'system');
+        }
+      });
+    } catch (error) {
+      connectionInProgress = false;
+      setStatus('Connection failed');
+      addMessage(error.message, 'system');
+      scheduleReconnect('Connection failed');
+    }
+  }
+
+  $('connectForm').addEventListener('submit', (event) => {
+    event.preventDefault();
+    userDisconnected = false;
+    reconnectAttempts = 0;
+    clearReconnectTimer();
+    if (!/^wss:\/\//i.test(endpoint.value.trim())) { addMessage('For safety, use a secure wss:// bridge address.', 'system'); return; }
+    if (!window.ellaPairing && (!token.value.trim() || !savedDeviceId)) { addMessage('To connect this phone for the first time, scan a fresh pairing QR code from Ella Desktop.', 'system'); return; }
+    openConnection();
+  });
+
+  window.addEventListener('online', () => {
+    if (canReconnect() && (!socket || socket.readyState === WebSocket.CLOSED)) {
+      reconnectAttempts = 0;
+      scheduleReconnect('Network restored');
+    }
+  });
+  window.addEventListener('offline', () => {
+    if (socket && socket.readyState === WebSocket.OPEN) {
+      setStatus('Phone is offline · waiting for network');
+    }
+  });
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && canReconnect() &&
+        (!socket || socket.readyState === WebSocket.CLOSED)) {
+      reconnectAttempts = 0;
+      scheduleReconnect('Resuming connection');
+    }
   });
 
 
